@@ -35,6 +35,7 @@ const KNOWN = {
   "31e790d691": { model: "GS8 II", year: "2024", kind: "Дамп раздела system_b (ext4)", ver: "V3.1 от 2024-08-31", platform: "штатное ГУ AC8015, Android 9", note: "Второй слот A/B." },
   "6f9c903fbe": { model: "GS8 II", year: "2024", kind: "Дамп раздела vendor_a", ver: "V3.1 от 2024-08-31", platform: "штатное ГУ AC8015", note: "Часть полного дампа." },
   "71a5890048": { model: "GS8 II", year: "2024", kind: "Дамп раздела vendor_b", ver: "V3.1 от 2024-08-31", platform: "штатное ГУ AC8015", note: "Второй слот A/B." },
+  "0c28e522cc": { model: "GS8 II", year: "2024", kind: "Прошивка приборной панели (ICM)", ver: "DIC803A_S.002_V0.00.61 от 2024-02-22", platform: "приборная панель GS8", note: "Файл .iso на деле gzip-архив одного образа 422 МБ. SHA-256 совпал с Яндекс.Диском, антивирус чисто. Не ГУ, а приборка." },
   "21bb8016d3": { model: "GS8 II", year: "2024", kind: "Прошивка ГУ (OTA A-B)", ver: "2023-12-24 (Luote A60)", platform: "штатное ГУ, Autochips AC8015", note: "Внутри Upgrade_Luote\\update.zip; payload.bin: SHA-256 совпал." },
 };
 
