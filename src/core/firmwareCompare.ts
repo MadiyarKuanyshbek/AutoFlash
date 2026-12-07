@@ -8,6 +8,8 @@ export type AppGroup = { title: string; apps: { pkg: string; what: string }[] };
 
 export type CompareCar = {
   id: string;
+  make: string;
+  model: string;
   title: string;
   years: string;
   firmware: { name: string; date: string; platform: string; android: string; build: string; sourceNote: string };
@@ -22,6 +24,8 @@ export type CompareCar = {
 
 export const GS8_II: CompareCar = {
   id: "gac-gs8-ii",
+  make: "GAC",
+  model: "GS8 II",
   title: "GAC GS8 II",
   years: "примерно 2022–2025 (по датам прошивок)",
   firmware: {
@@ -109,3 +113,8 @@ export const GS8_II: CompareCar = {
 };
 
 export const COMPARE_CARS: CompareCar[] = [GS8_II];
+
+/** Есть ли для машины разобранная заводская прошивка (тогда вкладка «Экран магнитолы» показывает её). */
+export function compareFor(make: string, model: string): CompareCar | undefined {
+  return COMPARE_CARS.find((c) => c.make === make && c.model === model);
+}

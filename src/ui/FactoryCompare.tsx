@@ -1,57 +1,29 @@
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { COMPARE_CARS } from "../../../core/firmwareCompare";
-import { Badge, Body, Card, H2, Muted, Row, Screen, colors } from "../../../ui/kit";
+import type { CompareCar } from "../core/firmwareCompare";
+import { Badge, Body, Card, H2, Muted, Row, colors } from "./kit";
 
 // Картинки — настоящие файлы из заводской прошивки GS8 II (ZHLauncher.apk).
 const BACKGROUNDS: Record<string, number> = {
-  main: require("../../../../assets/gs8/bg_main.jpg"),
-  normal: require("../../../../assets/gs8/bg_normal.jpg"),
-  eco: require("../../../../assets/gs8/bg_eco.jpg"),
-  sport: require("../../../../assets/gs8/bg_sport.jpg"),
-  snow: require("../../../../assets/gs8/bg_snow.jpg"),
-  sand: require("../../../../assets/gs8/bg_sand.jpg"),
-  mud: require("../../../../assets/gs8/bg_mud.jpg"),
+  main: require("../../assets/gs8/bg_main.jpg"),
+  normal: require("../../assets/gs8/bg_normal.jpg"),
+  eco: require("../../assets/gs8/bg_eco.jpg"),
+  sport: require("../../assets/gs8/bg_sport.jpg"),
+  snow: require("../../assets/gs8/bg_snow.jpg"),
+  sand: require("../../assets/gs8/bg_sand.jpg"),
+  mud: require("../../assets/gs8/bg_mud.jpg"),
 };
-const CAR_IMAGE: number = require("../../../../assets/gs8/car.png");
+const CAR_IMAGE: number = require("../../assets/gs8/car.png");
 
-type Side = "before" | "after";
-
-export default function CompareScreen() {
-  const car = COMPARE_CARS[0];
-  const [side, setSide] = useState<Side>("before");
+/** Заводская прошивка машины: как выглядит, что внутри, чего нет. Сторона «после» пока пустая, пока мы ничего не изменили. */
+export function FactoryCompare({ car, side }: { car: CompareCar; side: "before" | "after" }) {
   const [mode, setMode] = useState("main");
   const [boxW, setBoxW] = useState(0);
   const previewW = Math.max(0, Math.min(boxW, 720));
   const previewH = Math.round((previewW * 9) / 16);
 
   return (
-    <Screen>
-      <H2>{car.title}</H2>
-      <Muted>Годы: {car.years}</Muted>
-
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["before", "after"] as Side[]).map((k) => (
-          <Pressable
-            key={k}
-            testID={`compare-${k}`}
-            accessibilityRole="button"
-            onPress={() => setSide(k)}
-            style={{
-              flex: 1,
-              paddingVertical: 12,
-              borderRadius: 12,
-              borderWidth: 1,
-              alignItems: "center",
-              borderColor: side === k ? colors.accent : colors.border,
-              backgroundColor: side === k ? colors.accent : "transparent",
-            }}
-          >
-            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{k === "before" ? "До (заводская)" : "После (наша)"}</Text>
-          </Pressable>
-        ))}
-      </View>
-
+    <>
       {side === "after" ? (
         <Card tone="warn">
           <H2>Здесь пока ничего нет</H2>
@@ -128,6 +100,6 @@ export default function CompareScreen() {
           </Card>
         </>
       )}
-    </Screen>
+    </>
   );
 }

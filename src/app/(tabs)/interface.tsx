@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ALL_CARS, carYears, searchCars, type Car } from "../../core/cars";
 import { configSummary } from "../../core/carConfig";
+import { compareFor } from "../../core/firmwareCompare";
 import { buildMonitor } from "../../core/monitor";
 import { carLabel } from "../../core/shelves";
 import { useStore } from "../../storage/store";
 import { desktopBridge, type DiscoveryItem } from "../../transport/desktop";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Screen, colors } from "../../ui/kit";
+import { FactoryCompare } from "../../ui/FactoryCompare";
 import { MonitorGallery, useMonitorMedia } from "../../ui/MonitorGallery";
 import { useConnectedCar } from "../../ui/useCarShelves";
 
@@ -31,6 +33,8 @@ export default function MonitorTab() {
   const model = useMemo(() => buildMonitor(car, config), [car, config]);
   const media = useMonitorMedia(car, mode, reload);
   const found = useMemo(() => (query.trim() ? searchCars(query, 6) : []), [query]);
+  // Для машин с разобранной заводской прошивкой (пока GS8 II) показываем её саму, а не поиск фото.
+  const factory = compareFor(car.make, car.model);
   const hasKey = !!store.data.settings.searchKey;
   const [fw, setFw] = useState<DiscoveryItem[]>([]);
   // Готовые и проверяемые прошивки из каталога для выбранной машины (что они дают на экране)
@@ -101,6 +105,17 @@ export default function MonitorTab() {
         </Card>
       ) : null}
 
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        {(["before", "after"] as const).map((m) => (
+          <Pressable key={m} testID={`monitor-${m}`} onPress={() => setMode(m)} style={{ flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center", backgroundColor: mode === m ? colors.accent : colors.card, borderWidth: 1, borderColor: mode === m ? colors.accent : colors.border }}>
+            <Text style={{ color: colors.text, fontWeight: "900", fontSize: 16 }}>{m === "before" ? "До" : "После"}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {factory ? (
+        <FactoryCompare car={factory} side={mode} />
+      ) : (
+        <>
       {bridge ? (
         <MonitorGallery car={car} kind={mode} items={media.items} loading={media.loading} onRemoved={() => setReload((x) => x + 1)} />
       ) : (
@@ -109,13 +124,6 @@ export default function MonitorTab() {
         </Card>
       )}
 
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        {(["before", "after"] as const).map((m) => (
-          <Pressable key={m} testID={`monitor-${m}`} onPress={() => setMode(m)} style={{ flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center", backgroundColor: mode === m ? colors.accent : colors.card, borderWidth: 1, borderColor: mode === m ? colors.accent : colors.border }}>
-            <Text style={{ color: colors.text, fontWeight: "900", fontSize: 16 }}>{m === "before" ? "До" : "После"}</Text>
-          </Pressable>
-        ))}
-      </View>
       {bridge ? <Button title={mode === "before" ? "Добавить своё фото экрана «До»" : "Добавить своё фото экрана «После»"} kind="ghost" onPress={() => void addOwn()} /> : null}
       {message ? <Badge tone={message.ok ? "good" : "bad"} text={message.text} /> : null}
 
@@ -140,6 +148,9 @@ export default function MonitorTab() {
         {model.changes.note ? <Badge tone="warn" text={model.changes.note} /> : null}
         <Muted>{`Конфигурация: ${configSummary(config)}`}</Muted>
       </Card>
+
+        </>
+      )}
 
     </Screen>
   );
