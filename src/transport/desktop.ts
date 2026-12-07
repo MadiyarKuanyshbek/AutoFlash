@@ -137,6 +137,7 @@ export type DesktopBridge = {
     downloads(): Promise<DiscoveryDownloads>;
     enqueueDownloads(opts: { scope?: "free"; keys?: string[]; brand?: string; includeAllByd?: boolean }): Promise<DiscoveryDownloads & { added: number }>;
     addLink(opts: { url: string; brand?: string; model?: string; title?: string; sourcePage?: string }): Promise<{ ok: boolean; error?: string; files?: number; added?: number; queued?: number; keys?: string[] }>;
+    freeFiles(opts?: { keepBrands?: string[]; dryRun?: boolean }): Promise<{ ok: boolean; dryRun: boolean; files: number; gb: number; brands: Record<string, number> }>;
     clearDownloads(): Promise<DiscoveryDownloads>;
     export(opts: { format: "csv" | "json" | "xlsx" | "reports"; make?: string; model?: string; kind?: "all" | "file" }): Promise<{ ok: boolean; file?: string; count?: number; error?: string }>;
     openExports(): Promise<boolean>;

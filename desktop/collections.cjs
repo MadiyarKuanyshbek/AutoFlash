@@ -146,7 +146,8 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
         rec.importedFrom = path.basename(opts.localFile);
       } else if (rec.package.type === "http") {
         if (await precheckNotFirmware(rec, () => yd.remoteZipListing(rec.package.url, rec.package.size))) return { ok: false, error: "Не прошивка (проверено по оглавлению до скачивания)" };
-        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, ""));
+        const uniq = require("node:crypto").createHash("sha1").update(String(rec.package.url)).digest("hex").slice(0, 6);
+        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, "") + "-" + uniq);
         const r = await yd.downloadDirect(rec.package.url, { name: rec.package.name, size: rec.package.size }, dest, (e) => Object.assign(prog, { stage: "download" }, e));
         zipPath = r.path;
         size = r.size;
@@ -168,7 +169,9 @@ function create({ state, save, log, core, analyzeDeep, quarantineDir, trash, arc
         if (await precheckNotFirmware(rec, () => yd.yandexZipListing(rec.package.url, f))) return { ok: false, error: "Не прошивка (проверено по оглавлению до скачивания)" };
         published = [f.sha256].filter(Boolean);
         if (f.md5) rec.publishedMd5 = f.md5;
-        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, ""));
+        // одинаковые имена (update.zip) из разных ссылок не должны попадать в одну папку
+        const uniq = require("node:crypto").createHash("sha1").update(String(rec.package.url) + String(rec.package.path || "")).digest("hex").slice(0, 6);
+        const dest = path.join(outBase, rec.fileName.replace(/\.[^.]+$/, "") + "-" + uniq);
         const r = await yd.downloadFile(rec.package.url, f, dest, (e) => Object.assign(prog, { stage: "download" }, e));
         zipPath = r.path;
         size = r.size;

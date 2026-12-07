@@ -1369,6 +1369,49 @@ function create(deps) {
     save();
     return { ok: true, added, ...downloadsView() };
   });
+  // Освободить диск: файлы марок вне списка keepBrands удаляются насовсем, а запись (источник, SHA-256, отчёт проверки)
+  // остаётся: файл можно скачать заново кнопкой «Скачать». Заражённые/изолированные файлы не трогаются.
+  H("free-files", async (opts) => {
+    const keep = new Set((opts?.keepBrands || ["GAC", "Changan"]).map((b) => String(b).toLowerCase()));
+    const root = path.resolve(archiveRoot());
+    let files = 0;
+    let bytes = 0;
+    const brands = {};
+    for (const r of Object.values(state.results)) {
+      if (!r.downloaded || !r.storedPath || r.isolatedPath || r.malware?.infected) continue;
+      if (keep.has(String(r.brand).toLowerCase())) continue;
+      const stored = path.resolve(r.storedPath);
+      if (!stored.startsWith(root + path.sep)) continue;
+      const dir = path.dirname(stored);
+      try {
+        if (opts?.dryRun) {
+          bytes += r.fileSize || 0;
+          files++;
+          brands[r.brand] = (brands[r.brand] || 0) + (r.fileSize || 0);
+          continue;
+        }
+        // папка загрузки лежит на уровень ниже папки марки: тома и распакованное удаляются вместе
+        if (path.dirname(dir) !== root && dir !== root) fs.rmSync(dir, { recursive: true, force: true });
+        else fs.rmSync(stored, { force: true });
+        bytes += r.fileSize || 0;
+        files++;
+        brands[r.brand] = (brands[r.brand] || 0) + (r.fileSize || 0);
+        r.freed = { at: Date.now(), size: r.fileSize || null, sha256: r.sha256 || null };
+        r.downloaded = false;
+        r.storedPath = null;
+        r.downloadedAt = null;
+        r.status = core.deriveStatus(r);
+      } catch (e) {
+        log("warn", `Не удалось освободить ${r.fileName}: ${e.message}`);
+      }
+    }
+    if (!opts?.dryRun) {
+      const d = dl();
+      d.queue = d.queue.filter((k) => dlActive.has(k) || keep.has(String(state.results[k]?.brand).toLowerCase()));
+      save();
+    }
+    return { ok: true, dryRun: !!opts?.dryRun, files, gb: Math.round(bytes / 1e8) / 10, brands };
+  });
   H("clear-downloads", () => {
     dl().queue = dl().queue.filter((k) => dlActive.has(k));
     save();

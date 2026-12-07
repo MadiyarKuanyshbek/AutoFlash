@@ -84,6 +84,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     downloads: () => ipcRenderer.invoke("discovery:downloads"),
     enqueueDownloads: (opts) => ipcRenderer.invoke("discovery:enqueue-downloads", opts),
     addLink: (opts) => ipcRenderer.invoke("discovery:add-link", opts),
+    freeFiles: (opts) => ipcRenderer.invoke("discovery:free-files", opts),
     clearDownloads: () => ipcRenderer.invoke("discovery:clear-downloads"),
     export: (opts) => ipcRenderer.invoke("discovery:export", opts),
     openExports: () => ipcRenderer.invoke("discovery:open-exports"),
