@@ -35,11 +35,26 @@ export function FactoryCompare({ car, side }: { car: CompareCar; side: "before" 
   return (
     <>
       {side === "after" ? (
-        <Card tone="warn">
-          <H2>Здесь пока ничего нет</H2>
-          <Body>Мы ещё не меняли и не улучшали прошивку GS8 II. Как только появится наша сборка, этот экран покажет, как она выглядит, рядом с заводской.</Body>
-          <Muted>Сейчас вкладка «До» — это точка отсчёта, с которой мы будем сравнивать.</Muted>
-        </Card>
+        car.ours.length === 0 ? (
+          <Card tone="warn">
+            <H2>Здесь пока ничего нет</H2>
+            <Body>Мы ещё не меняли и не улучшали прошивку {car.model}. Как только появится наша сборка, этот экран покажет, как она выглядит, рядом с заводской.</Body>
+          </Card>
+        ) : (
+          car.ours.map((o) => (
+            <Card key={o.name} tone="warn">
+              <H2>{o.name}</H2>
+              <Fact label="Где лежит" value={o.folder} />
+              {o.changes.map((c) => (
+                <Body key={c}>• {c}</Body>
+              ))}
+              <H2>Не проверено</H2>
+              {o.notChecked.map((c) => (
+                <Muted key={c}>• {c}</Muted>
+              ))}
+            </Card>
+          ))
+        )
       ) : (
         <>
           <Card>

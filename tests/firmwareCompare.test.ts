@@ -18,3 +18,14 @@ describe("firmwareCompare", () => {
     }
   });
 });
+
+describe("наши сборки", () => {
+  it("у GS8 II есть v1 с непроверенными пунктами и путём в папке «13»", () => {
+    const o = compareFor("GAC", "GS8 II")!.ours;
+    expect(o.length).toBeGreaterThan(0);
+    for (const x of o) {
+      expect(x.folder.startsWith("13 ")).toBe(true);
+      expect(x.notChecked.length).toBeGreaterThan(0);
+    }
+  });
+});
