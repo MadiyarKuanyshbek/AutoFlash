@@ -18,7 +18,7 @@ const MAX_PARALLEL = 5;
 // Рабочие марки на сейчас: поиск идёт по ним первым; автоскачивание выключено, пока пользователь не включит.
 const FOCUS_DEFAULT = ["Changan", "Jetour", "GAC"];
 // Рабочие модели (сначала GAC, затем Changan): поиск и загрузка идут только по ним, пока список не пуст.
-const FOCUS_MODELS_DEFAULT = ["GAC Empow", "GAC GS8", "GAC GS4", "GAC GS3", "Changan CS55 Plus", "Changan CS75 Plus", "Changan X5 Plus", "Changan CS35 Max", "Changan CS35 Plus", "Changan UNI-V", "Changan UNI-K"];
+const FOCUS_MODELS_DEFAULT = ["GAC Empow", "GAC GS8", "GAC GS4", "GAC GS3", "Changan CS55 Plus", "Changan CS75 Plus", "Changan X5 Plus", "Changan CS35 Max", "Changan CS35 Plus", "Changan UNI-V", "Changan UNI-K", "Changan Qiyuan Q07", "Changan CS75 Pro", "Changan Hunter Plus", "Changan Alsvin", "Changan Eado", "GAC M8"];
 const MAX_DOWNLOAD = 600 * 1024 * 1024;
 const HISTORY_LIMIT = 300;
 const LOG_LIMIT = 300;
