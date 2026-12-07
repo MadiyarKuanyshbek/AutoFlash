@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     prepareUsb: (opts) => ipcRenderer.invoke("discovery:prepare-usb", opts),
     downloads: () => ipcRenderer.invoke("discovery:downloads"),
     enqueueDownloads: (opts) => ipcRenderer.invoke("discovery:enqueue-downloads", opts),
+    addLink: (opts) => ipcRenderer.invoke("discovery:add-link", opts),
     clearDownloads: () => ipcRenderer.invoke("discovery:clear-downloads"),
     export: (opts) => ipcRenderer.invoke("discovery:export", opts),
     openExports: () => ipcRenderer.invoke("discovery:open-exports"),

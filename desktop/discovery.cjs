@@ -1343,6 +1343,23 @@ function create(deps) {
       usbBusy = false;
     }
   });
+  // Ссылка на публичную папку Яндекс.Диска, которую принёс пользователь: файлы записываются в каталог и ставятся на загрузку.
+  H("add-link", async ({ url, brand, model, title, sourcePage }) => {
+    const clean = String(url || "").split("?")[0].trim();
+    if (!/^https:\/\/disk\.yandex\.(ru|com)\/(d|i)\//.test(clean)) return { ok: false, error: "Нужна публичная ссылка Яндекс.Диска (disk.yandex.ru/d/…)" };
+    let files;
+    try {
+      files = await harvest.yandexFiles(clean);
+    } catch (e) {
+      return { ok: false, error: `Ссылка недоступна: ${e instanceof Error ? e.message : e}` };
+    }
+    const added = collections.addYadiskFiles(files, { url: clean, brand: brand || "не определена", model: model || "не указана", title: title || clean, sourcePage: sourcePage || clean, policy: harvest.policy, typeOf: harvest.typeOf });
+    const d = dl();
+    const n = enqueueDownloads({ keys: added, force: true });
+    for (const k of added) if (d.queue.includes(k)) (d.meta[k] = d.meta[k] || { attempts: 0, nextAt: 0 }).manual = true;
+    save();
+    return { ok: true, files: files.length, added: added.length, queued: n, keys: added };
+  });
   H("enqueue-downloads", (opts) => {
     const added = enqueueDownloads(opts);
     // всё, что поставил пользователь кнопкой, качается даже при выключенной автозагрузке
