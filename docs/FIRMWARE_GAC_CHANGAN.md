@@ -42,6 +42,24 @@
 
 Проверено: SHA-256 совпал с Яндекс.Диском, архив целый, Defender чисто, `payload.bin` (размер и SHA-256) совпал с `payload_properties.txt`, MD5 `mcu.bin` совпал.
 
+## Добавлено 2026-12-07 (поиск по 4PDA)
+
+**GAC GS8 II: полный дамп ГУ V3.1 от 2024-08-31** (`system_a/b`, `vendor_a/b`, `backup`, ядро, recovery и др., около 10 ГБ; тема 4PDA 1093042). SHA-256 совпал с Яндекс.Диском, Defender чисто. `system_a.bin` читается как ext4; в `build.prop`: `full_ac8x_demo-userdebug 9`, `test-keys`, сборка 2024-09-02 (userdebug: вероятно, доступен `adb root`; на машине не проверялось).
+
+**Changan CS35 Plus 1G (Freescale i.MX6, Android 4.4), заводские пакеты** (тема 4PDA 1062186). У всех: SHA-256 совпал, архив целый, Defender чисто, MD5 внутреннего `update.zip` совпал.
+
+| Пакет | Версия OS |
+|---|---|
+| `CS35PLUS_190823.rar` | OS_S111-3.0_TX_V1.03-190823, MCU S111_200_20190816, плюс SoundData и TBOX |
+| `CS35Plus_190823.zip` | OS_S111-3.0_GD_V1.01-190823 |
+| `FotaUpgrade.zip` | OS_S111HW-3.0_V1.01-20191203 |
+| `2020.02.18 FotaUpgrade.rar` | OS_S111HW-3.0_V1.01-20191217 |
+| `2020.10.27 CS35PLUS(S111)…Beta.zip` | OS_S111HW-3.0_V1.01-20201014, исправлен сбой часов |
+
+**Changan CS75 (FL): `IncallUpgrade_CS75_20190911.rar`**: OS V1.3.6-20190911, MCU V1.0.0-20190823, SoundData и TBOX. MD5 `update.zip` и `McuAppUpdate.img` совпали.
+
+Это старые поколения ГУ. Современных публичных пакетов для UNI-K, UNI-V, X5 Plus, CS75 Plus 2022+, CS35 Max, GS4, GS3, Empow, M8 не найдено (на официальном сайте Changan раздел обновления убран; остальное только платные прошивки).
+
 ## Чего ещё нет
 
 Публичных прошивок не найдено для: X5 Plus, CS75 Plus, CS35 Max, UNI-K, UNI-V, Alsvin, Eado, GAC GS4, GS3, Empow, M8. Платные пакеты не использовались.
