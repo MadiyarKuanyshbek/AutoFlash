@@ -17,6 +17,8 @@ const { STATUS } = core;
 const MAX_PARALLEL = 5;
 // Рабочие марки на сейчас: поиск идёт по ним первым; автоскачивание выключено, пока пользователь не включит.
 const FOCUS_DEFAULT = ["Changan", "Jetour", "GAC"];
+// Рабочие модели (сначала GAC, затем Changan): поиск и загрузка идут только по ним, пока список не пуст.
+const FOCUS_MODELS_DEFAULT = ["GAC Empow", "GAC GS8", "GAC GS4", "GAC GS3", "Changan CS55 Plus", "Changan CS75 Plus", "Changan X5 Plus", "Changan CS35 Max", "Changan CS35 Plus", "Changan UNI-V", "Changan UNI-K"];
 const MAX_DOWNLOAD = 600 * 1024 * 1024;
 const HISTORY_LIMIT = 300;
 const LOG_LIMIT = 300;
@@ -41,7 +43,7 @@ function create(deps) {
     custom: { makes: [] },
     seeded: false,
     downloads: { queue: [], meta: {} },
-    settings: { githubToken: "", braveKey: "", autoDownloadOfficial: true, maxAutoMb: 300, openAtLogin: false, autoDownload: SELFTEST, focusBrands: FOCUS_DEFAULT },
+    settings: { githubToken: "", braveKey: "", autoDownloadOfficial: true, maxAutoMb: 300, openAtLogin: false, autoDownload: SELFTEST, focusBrands: FOCUS_DEFAULT, focusModels: SELFTEST ? [] : FOCUS_MODELS_DEFAULT },
   });
 
   let state = fresh();
@@ -78,6 +80,9 @@ function create(deps) {
 
   // ───────────── реестр ─────────────
   const kzRank = (m) => { const focus = (state.settings && state.settings.focusBrands) || FOCUS_DEFAULT; const fi = focus.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); if (fi >= 0) return fi - 100; const p = registry.kzPriority || []; const i = p.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); return i < 0 ? 999 : i; };
+  const flatName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9а-я]+/g, "");
+  const focusModels = () => ((state.settings && state.settings.focusModels) || FOCUS_MODELS_DEFAULT).map((s) => { const i = String(s).indexOf(" "); return { b: flatName(String(s).slice(0, i)), m: flatName(String(s).slice(i + 1)) }; });
+  const inFocus = (brand, model) => { const f = focusModels(); if (!f.length) return true; const b = flatName(brand); const ms = String(model || "").split(/;s*/).map(flatName); return f.some((x) => x.b === b && ms.some((m) => m === x.m || (x.m.length >= 3 && m.includes(x.m)))); };
   const allMakes = () => [...registry.makes, ...state.custom.makes].sort((a, b) => kzRank(a) - kzRank(b));
   const makeInfo = (make) => allMakes().find((m) => m.make === make);
   const findCar = (carId) => {
@@ -396,7 +401,8 @@ function create(deps) {
   const running = new Map();
 
   function nextTask() {
-    const all = Object.keys(state.plans);
+    let all = Object.keys(state.plans);
+    if (focusModels().length) all = all.filter((id) => inFocus(state.plans[id].make, state.plans[id].model));
     if (!all.length) return null;
     // Сначала китайские марки (по порядку работы пользователя), остальные берутся, когда у китайских нет доступных задач.
     const tier = (id) => (makeInfo(state.plans[id].make)?.origin === "Китай" ? 0 : 1);
@@ -469,7 +475,7 @@ function create(deps) {
       }
     }
     // Автоскачивание: только из официальных источников и магазинов, в пределах лимита
-    if (state.settings.autoDownloadOfficial && state.settings.autoDownload) {
+    if (state.settings.autoDownloadOfficial && (state.settings.autoDownload || (focusModels().length && inFocus(plan.make, plan.model)))) {
       for (const rec of Object.values(state.results)) {
         if (rec.carId !== plan.carId || rec.kind !== "file" || rec.downloaded || rec.rejected || rec.autoTried) continue;
         if ((rec.trust === "official" || rec.trust === "store") && rec.probe?.available && (!rec.fileSize || rec.fileSize <= state.settings.maxAutoMb * 1024 * 1024)) {
@@ -578,6 +584,20 @@ function create(deps) {
     if (timer) return;
     // Новые модели реестра для уже подключённых марок получают планы поиска автоматически.
     if (!SELFTEST) for (const mk of [...state.enrolled]) enrollMake(mk);
+    // Рабочие модели: один раз перезапускаем по ним поиск заново (раньше они могли быть «исчерпаны»).
+    if (!SELFTEST && state.focusResetKey !== focusModels().map((x) => x.b + x.m).join(",")) {
+      for (const p of Object.values(state.plans)) {
+        if (!inFocus(p.make, p.model)) continue;
+        p.done = {};
+        p.attempts = {};
+        p.nextAt = {};
+        p.status = "active";
+        p.recheckAt = 0;
+        p.round = (p.round || 0) + 1;
+      }
+      state.focusResetKey = focusModels().map((x) => x.b + x.m).join(",");
+      save();
+    }
     timer = setInterval(() => void tick(), SELFTEST ? 200 : 1500);
   }
 
@@ -634,7 +654,7 @@ function create(deps) {
       if (dlActive.size >= MAX_DOWNLOADS) break;
       if (dlActive.has(key)) continue;
       const m = d.meta[key] || (d.meta[key] = { attempts: 0, nextAt: 0 });
-      if (!state.settings.autoDownload && !m.manual) continue; // автоскачивание выключено: запись и источник сохранены, файл не качаем
+      if (!state.settings.autoDownload && !m.manual && !(focusModels().length && inFocus(state.results[key] && state.results[key].brand, state.results[key] && state.results[key].model))) continue; // автоскачивание выключено: запись и источник сохранены, файл не качаем
       if (m.nextAt > Date.now()) continue;
       const rec = state.results[key];
       if (!rec || rec.downloaded) {
@@ -1191,17 +1211,30 @@ function create(deps) {
         groups.get(key).items.push(view(r));
       }
     }
+    // Все машины из реестра, по которым прошивок пока нет: показываем честно «прошивок пока нет», файлов не подставляем.
+    const flat = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9а-я]+/g, "");
+    const have = [...groups.values()].map((g) => ({ b: flat(g.brand), m: flat(g.model) }));
+    for (const mk of allMakes()) {
+      for (const c of mk.cars) {
+        const b = flat(mk.make);
+        const m = flat(c.model);
+        if (have.some((h) => h.b === b && (h.m === m || (m.length >= 3 && h.m.includes(m))))) continue;
+        const key = `${mk.make}|${c.model}`;
+        if (!groups.has(key)) groups.set(key, { brand: mk.make, model: c.model, items: [], none: true });
+      }
+    }
     let cars = [...groups.values()].map((g) => {
       g.items.sort((a, b) => a.readiness.rank - b.readiness.rank);
       const factory = g.items.filter((i) => i.warranty !== "modified");
       const modified = g.items.filter((i) => i.warranty === "modified");
-      return { ...g, factory, modified, ready: g.items.filter((i) => i.readiness.level === "ready").length, total: g.items.length };
+      return { ...g, factory, modified, ready: g.items.filter((i) => i.readiness.level === "ready").length, total: g.items.length, none: !!g.none };
     });
     if (q) {
       const s = String(q).toLowerCase();
       cars = cars.filter((c) => `${c.brand} ${c.model}`.toLowerCase().includes(s));
     }
-    cars.sort((a, b) => (b.ready > 0) - (a.ready > 0) || b.ready - a.ready || a.brand.localeCompare(b.brand));
+    const mkRank = (c) => kzRank({ make: c.brand });
+    cars.sort((a, b) => (b.ready > 0) - (a.ready > 0) || b.ready - a.ready || (b.total > 0) - (a.total > 0) || mkRank(a) - mkRank(b) || a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model));
     return { ok: true, cars: cars.map(({ items, ...c }) => c) };
   });
   H("downloads", () => ({ ok: true, ...downloadsView(), lab: labBusy, freeGb: freeBytes() != null ? Math.round(freeBytes() / 1e8) / 10 : null, reserveGb: RESERVE_GB, archiveRoot: archiveRoot() }));
@@ -1357,9 +1390,10 @@ function create(deps) {
   H("open-exports", () => shell.openPath(lib.dirFor("exports")).then((r) => r === ""));
   H("registry", () => ({ ok: true, makes: allMakes().map((m) => ({ make: m.make, origin: m.origin, platforms: m.platforms, group: m.group, models: m.cars.length, enrolled: state.enrolled.includes(m.make) })) }));
   H("import-registry", ({ json }) => importRegistry(json));
-  H("settings", ({ githubToken, braveKey, autoDownloadOfficial, maxAutoMb, openAtLogin, autoDownload, focusBrands }) => {
+  H("settings", ({ githubToken, braveKey, autoDownloadOfficial, maxAutoMb, openAtLogin, autoDownload, focusBrands, focusModels: fm }) => {
     const s = state.settings;
     if (typeof autoDownload === "boolean") s.autoDownload = autoDownload;
+    if (Array.isArray(fm)) s.focusModels = fm.map(String).slice(0, 60);
     if (Array.isArray(focusBrands)) s.focusBrands = focusBrands.map(String).slice(0, 30);
     if (typeof githubToken === "string") s.githubToken = githubToken.trim().slice(0, 200);
     if (typeof braveKey === "string") s.braveKey = braveKey.trim().slice(0, 200);

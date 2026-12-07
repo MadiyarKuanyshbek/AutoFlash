@@ -36,6 +36,7 @@ export function DiscoveryPanel({ initialTab }: { initialTab?: string } = {}) {
   const store = useStore();
   const [tab, setTab] = useState<Tab>((["dash", "cars", "queue", "catalog", "sources", "export"].includes(String(initialTab)) ? initialTab : "dash") as Tab);
   const [cars, setCars] = useState<DiscoveryCar[]>([]);
+  const [carLimit, setCarLimit] = useState(60);
   const [carQ, setCarQ] = useState("");
   const [carOpen, setCarOpen] = useState<string | null>(null);
   const [moreFilters, setMoreFilters] = useState(false);
@@ -333,7 +334,7 @@ export function DiscoveryPanel({ initialTab }: { initialTab?: string } = {}) {
                 <Field label="Поиск машины (марка или модель)" value={carQ} onChangeText={setCarQ} autoCapitalize="none" testID="disc-car-search" />
               </Card>
             ) : null}
-            {tab === "cars" ? cars.map((c) => {
+            {tab === "cars" ? cars.slice(0, carLimit).map((c) => {
               const id = `${c.brand}|${c.model}`;
               const isOpen = carOpen === id;
               const row = (r: DiscoveryItem) => (
@@ -352,9 +353,9 @@ export function DiscoveryPanel({ initialTab }: { initialTab?: string } = {}) {
                     <Text style={{ fontSize: 20 }}>🚗</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{`${c.brand} ${c.model}`}</Text>
-                      <Muted>{`Готовых: ${c.ready} из ${c.total} · заводских ${c.factory.length}, изменённых ${c.modified.length}`}</Muted>
+                      <Muted>{c.total === 0 ? "Прошивок пока нет — файлы ещё не найдены" : `Готовых: ${c.ready} из ${c.total} · заводских ${c.factory.length}, изменённых ${c.modified.length}`}</Muted>
                     </View>
-                    <Badge tone={c.ready ? "good" : "muted"} text={c.ready ? "Есть готовые" : "Пока не готово"} />
+                    <Badge tone={c.ready ? "good" : "muted"} text={c.ready ? "Есть готовые" : c.total === 0 ? "Прошивок пока нет" : "Пока не готово"} />
                   </Pressable>
                   {isOpen ? (
                     <View style={{ gap: 8 }}>
@@ -367,6 +368,7 @@ export function DiscoveryPanel({ initialTab }: { initialTab?: string } = {}) {
                 </View>
               );
             }) : null}
+            {tab === "cars" && cars.length > carLimit ? <Button testID="disc-cars-more" title={`Показать ещё (осталось ${cars.length - carLimit} из ${cars.length})`} kind="ghost" onPress={() => setCarLimit((n) => n + 100)} /> : null}
             {tab === "catalog" ? (
             <Card>
               <H2>Каталог найденного</H2>
