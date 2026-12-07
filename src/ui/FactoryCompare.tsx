@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
-import type { CompareCar } from "../core/firmwareCompare";
-import { Body, Card, H2, Muted, colors } from "./kit";
+import { Image, Pressable, Text, View, useWindowDimensions } from "react-native";
+import type { CompareCar, FirmwareOption } from "../core/firmwareCompare";
+import { Badge, Body, Card, H2, Muted, colors } from "./kit";
 
 /** Строка «название — значение»: названия в ровном столбце слева, значения выровнены по левому краю и переносятся. */
 function Fact({ label, value }: { label: string; value: string }) {
+  // На узком экране (телефон) название стоит над значением, иначе значение сжимается в узкий столбец.
+  const narrow = useWindowDimensions().width < 560;
   return (
-    <View style={{ flexDirection: "row", gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-      <Muted style={{ width: 150 }}>{label}</Muted>
+    <View style={{ flexDirection: narrow ? "column" : "row", gap: narrow ? 2 : 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <Muted style={narrow ? undefined : { width: 150 }}>{label}</Muted>
       <Body style={{ flex: 1, flexShrink: 1 }}>{value}</Body>
     </View>
   );
@@ -25,38 +27,98 @@ const BACKGROUNDS: Record<string, number> = {
 };
 const CAR_IMAGE: number = require("../../assets/gs8/car.png");
 
-/** Заводская прошивка машины: как выглядит, что внутри, чего нет. Сторона «после» пока пустая, пока мы ничего не изменили. */
-export function FactoryCompare({ car, side }: { car: CompareCar; side: "before" | "after" }) {
+export type PickerItem = { id: string; title: string; subtitle: string; tag: string; tone: "muted" | "good" | "warn" };
+
+/** Выбор прошивки: список строк с кружком, у каждой название, дата и метка. Выбранная подсвечена. */
+export function FirmwarePicker({ items, value, onChange }: { items: PickerItem[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <Card>
+      <H2>Прошивка</H2>
+      <Muted>Выберите прошивку, чтобы увидеть, что в ней и что меняется.</Muted>
+      {items.map((it) => {
+        const on = it.id === value;
+        return (
+          <Pressable
+            key={it.id}
+            testID={`fw-${it.id}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(it.id)}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: on ? colors.accent : colors.border, backgroundColor: on ? colors.cardAlt : "transparent" }}
+          >
+            <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: on ? colors.accent : colors.muted, alignItems: "center", justifyContent: "center" }}>
+              {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 14 }}>{it.title}</Text>
+              <Muted>{it.subtitle}</Muted>
+              <Badge text={it.tag} tone={it.tone} />
+            </View>
+          </Pressable>
+        );
+      })}
+    </Card>
+  );
+}
+
+/** Список для выбора по данным машины: сначала заводские, потом наши. */
+export function pickerItemsOf(car: CompareCar): PickerItem[] {
+  const tag = (o: FirmwareOption): PickerItem["tag"] => (o.kind === "ours" ? "наша" : o.detailed ? "разобрана" : "не разобрана");
+  const order = [...car.options.filter((o) => o.kind === "stock"), ...car.options.filter((o) => o.kind === "ours")];
+  return order.map((o) => ({ id: o.id, title: o.title, subtitle: o.subtitle, tag: tag(o), tone: o.kind === "ours" ? "good" : o.detailed ? "muted" : "warn" }));
+}
+
+/** Заводская прошивка машины: как выглядит, что внутри, чего нет. Сторона «после» показывает только то, что мы реально изменили. */
+export function FactoryCompare({ car, side, optionId }: { car: CompareCar; side: "before" | "after"; optionId: string }) {
   const [mode, setMode] = useState("main");
   const [boxW, setBoxW] = useState(0);
   const previewW = Math.max(0, Math.min(boxW, 720));
   const previewH = Math.round((previewW * 9) / 16);
+  const opt = car.options.find((o) => o.id === optionId) ?? car.options[0];
+  const base = (opt.baseId ? car.options.find((o) => o.id === opt.baseId) : undefined) ?? opt;
+  const oursOfBase = car.options.filter((o) => o.kind === "ours" && o.baseId === opt.id);
 
   return (
     <>
       {side === "after" ? (
-        car.ours.length === 0 ? (
+        opt.kind === "ours" ? (
           <Card tone="warn">
-            <H2>Здесь пока ничего нет</H2>
-            <Body>Мы ещё не меняли и не улучшали прошивку {car.model}. Как только появится наша сборка, этот экран покажет, как она выглядит, рядом с заводской.</Body>
+            <H2>{opt.title}</H2>
+            <Fact label="Основа" value={base.title} />
+            {opt.folder ? <Fact label="Где лежит" value={opt.folder} /> : null}
+            <H2>Что изменено</H2>
+            {(opt.changes ?? []).map((c) => (
+              <Body key={c}>• {c}</Body>
+            ))}
+            <H2>Не проверено</H2>
+            {(opt.notChecked ?? []).map((c) => (
+              <Muted key={c}>• {c}</Muted>
+            ))}
           </Card>
         ) : (
-          car.ours.map((o) => (
-            <Card key={o.name} tone="warn">
-              <H2>{o.name}</H2>
-              <Fact label="Где лежит" value={o.folder} />
-              {o.changes.map((c) => (
-                <Body key={c}>• {c}</Body>
-              ))}
-              <H2>Не проверено</H2>
-              {o.notChecked.map((c) => (
-                <Muted key={c}>• {c}</Muted>
-              ))}
-            </Card>
-          ))
+          <Card tone="warn">
+            <H2>Здесь пока ничего нет</H2>
+            <Body>Эту прошивку мы не меняли.</Body>
+            {oursOfBase.length ? <Muted>{`Наши версии на её основе: ${oursOfBase.map((o) => o.title).join("; ")}. Выберите их в списке выше.`}</Muted> : <Muted>Как только появится наша сборка на её основе, она будет показана здесь рядом с заводской.</Muted>}
+          </Card>
         )
+      ) : !base.detailed ? (
+        <>
+          <Card>
+            <H2>{base.title}</H2>
+            <Muted>{base.subtitle}</Muted>
+            {base.about.map((t) => (
+              <Body key={t}>• {t}</Body>
+            ))}
+          </Card>
+          <Card tone="warn">
+            <H2>Что внутри, пока не известно</H2>
+            <Body>Какие приложения, язык и экран у этого пакета, мы не разбирали. Сравнить его с разобранным дампом нельзя, поэтому «как выглядит» здесь не показано.</Body>
+          </Card>
+        </>
       ) : (
         <>
+          {opt.kind === "ours" ? <Badge text={`Так выглядит заводская основа: ${base.title}. Что изменено в нашей версии, смотрите во вкладке «После».`} tone="accent" /> : null}
           <Card>
             <H2>Главный экран</H2>
             <Muted>Нажмите на режим вождения, чтобы увидеть его фон.</Muted>

@@ -8,7 +8,7 @@ import { carLabel } from "../../core/shelves";
 import { useStore } from "../../storage/store";
 import { desktopBridge, type DiscoveryItem } from "../../transport/desktop";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Screen, colors } from "../../ui/kit";
-import { FactoryCompare } from "../../ui/FactoryCompare";
+import { FactoryCompare, FirmwarePicker, pickerItemsOf, type PickerItem } from "../../ui/FactoryCompare";
 import { MonitorGallery, useMonitorMedia } from "../../ui/MonitorGallery";
 import { useConnectedCar } from "../../ui/useCarShelves";
 
@@ -24,6 +24,7 @@ export default function MonitorTab() {
   const [carId, setCarId] = useState<string | null>(rememberedCarId);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"before" | "after">("before");
+  const [fwId, setFwId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -33,18 +34,31 @@ export default function MonitorTab() {
   const model = useMemo(() => buildMonitor(car, config), [car, config]);
   const media = useMonitorMedia(car, mode, reload);
   const found = useMemo(() => (query.trim() ? searchCars(query, 6) : []), [query]);
+  const [fw, setFw] = useState<DiscoveryItem[]>([]);
   // Для машин с разобранной заводской прошивкой (пока GS8 II) показываем её саму, а не поиск фото.
   const factory = compareFor(car.make, car.model);
+  // Список прошивок для выбора: свои разобранные (GS8 II) или найденные в каталоге.
+  const ready = (x: DiscoveryItem) => (x.readiness?.level === "ready" ? "готова" : "проверяется");
+  const items: PickerItem[] = factory
+    ? pickerItemsOf(factory)
+    : fw.map((x) => ({
+        id: x.key,
+        title: `${x.purpose ?? x.firmwareName ?? "Прошивка"}${x.warranty === "modified" ? " (изменённая)" : x.warranty === "official" ? " (заводская)" : ""}`,
+        subtitle: `${x.fileName ?? ""}${x.softwareVersion ? ` · версия ${x.softwareVersion}` : ""}`,
+        tag: ready(x),
+        tone: x.readiness?.level === "ready" ? "good" : "warn",
+      }));
+  const selId = items.find((i) => i.id === fwId)?.id ?? items[0]?.id ?? "";
+  const picked = fw.find((x) => x.key === selId);
   const hasKey = !!store.data.settings.searchKey;
-  const [fw, setFw] = useState<DiscoveryItem[]>([]);
   // Готовые и проверяемые прошивки из каталога для выбранной машины (что они дают на экране)
   useEffect(() => {
     let alive = true;
     if (!bridge?.discovery?.cars) return;
     void bridge.discovery.cars(car.make).then((r) => {
       if (!alive) return;
-      const want = car.model.toLowerCase().replace(/s+/g, "");
-      const items = (r.cars ?? []).filter((c) => c.model.toLowerCase().replace(/s+/g, "").includes(want) || want.includes(c.model.toLowerCase().replace(/s+/g, "")));
+      const want = car.model.toLowerCase().replace(/\s+/g, "");
+      const items = (r.cars ?? []).filter((c) => c.model.toLowerCase().replace(/\s+/g, "").includes(want) || want.includes(c.model.toLowerCase().replace(/\s+/g, "")));
       setFw(items.flatMap((c) => [...c.factory, ...c.modified]).filter((x) => x.readiness?.level === "ready" || x.readiness?.level === "checking").slice(0, 8));
     });
     return () => {
@@ -92,18 +106,7 @@ export default function MonitorTab() {
       {query.trim() && found.length === 0 ? <Muted>Такой машины нет в списке.</Muted> : null}
       {connected && connected.id !== car.id ? <Button title={`Показать подключённую: ${carLabel(connected)}`} kind="ghost" onPress={() => setCarId(connected.id)} /> : null}
 
-      {fw.length ? (
-        <Card>
-          <H2>Готовые прошивки для этой машины: что появится на экране</H2>
-          {fw.map((x) => (
-            <View key={x.key} style={{ gap: 2, borderLeftWidth: 4, borderLeftColor: x.readiness?.level === "ready" ? "#22C55E" : "#EAB308", paddingLeft: 8 }}>
-              <Text style={{ color: colors.text, fontWeight: "800" }}>{`${x.purpose ?? "Прошивка"}${x.warranty === "modified" ? " (изменённая)" : x.warranty === "official" ? " (заводская)" : ""}`}</Text>
-              <Muted>{`${x.fileName}${x.softwareVersion ? ` · версия ${x.softwareVersion}` : ""} · ${x.readiness?.label ?? ""}`}</Muted>
-              {x.tags?.length ? <Muted>{x.tags.filter((t) => /CarPlay|Android Auto|HiCar|CarLife|установщик|Яндекс|браузер|русск/i.test(t)).join(" · ")}</Muted> : null}
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      {items.length ? <FirmwarePicker items={items} value={selId} onChange={setFwId} /> : null}
 
       <View style={{ flexDirection: "row", gap: 10 }}>
         {(["before", "after"] as const).map((m) => (
@@ -113,9 +116,17 @@ export default function MonitorTab() {
         ))}
       </View>
       {factory ? (
-        <FactoryCompare car={factory} side={mode} />
+        <FactoryCompare car={factory} side={mode} optionId={selId} />
       ) : (
         <>
+      {picked ? (
+        <Card>
+          <H2>{`Что в выбранной прошивке`}</H2>
+          <Muted>{`${picked.fileName ?? ""}${picked.softwareVersion ? ` · версия ${picked.softwareVersion}` : ""}`}</Muted>
+          <Body>{picked.readiness?.label ?? ""}</Body>
+          {picked.tags?.length ? <Muted>{picked.tags.filter((t) => /CarPlay|Android Auto|HiCar|CarLife|установщик|Яндекс|браузер|русск/i.test(t)).join(" · ") || "Особые возможности по названию не указаны"}</Muted> : null}
+        </Card>
+      ) : null}
       {bridge ? (
         <MonitorGallery car={car} kind={mode} items={media.items} loading={media.loading} onRemoved={() => setReload((x) => x + 1)} />
       ) : (

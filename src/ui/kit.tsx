@@ -139,7 +139,7 @@ const s = StyleSheet.create({
   body: { color: colors.text, fontSize: 14 },
   button: { borderWidth: 1, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", minHeight: 46 },
   buttonText: { color: "#fff", fontSize: 15, fontWeight: "700" },
-  badge: { borderWidth: 1, borderRadius: 999, paddingVertical: 2, paddingHorizontal: 9, alignSelf: "flex-start" },
+  badge: { borderWidth: 1, borderRadius: 12, paddingVertical: 3, paddingHorizontal: 10, alignSelf: "flex-start" },
   row: { flexDirection: "row", gap: 12, paddingVertical: 3 },
   input: { backgroundColor: colors.cardAlt, color: colors.text, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   track: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, overflow: "hidden" },

@@ -6,6 +6,23 @@ export type DriveMode = { id: string; label: string };
 
 export type AppGroup = { title: string; apps: { pkg: string; what: string }[] };
 
+export type FirmwareOption = {
+  id: string;
+  kind: "stock" | "ours";
+  title: string;
+  /** Короткая строка под названием: дата, сборка. */
+  subtitle: string;
+  /** Что известно о пакете (по файлам). */
+  about: string[];
+  /** true: пакет разобран, подробности (приложения, данные) есть в полях машины; false: только то, что видно по названию и заголовкам. */
+  detailed: boolean;
+  /** Для нашей сборки: id заводской прошивки, на которой она сделана. */
+  baseId?: string;
+  folder?: string;
+  changes?: string[];
+  notChecked?: string[];
+};
+
 export type CompareCar = {
   id: string;
   make: string;
@@ -20,8 +37,8 @@ export type CompareCar = {
   missing: string[];
   appGroups: AppGroup[];
   notChecked: string[];
-  /** Наши изменённые сборки (то, что показывает сторона «После»). Пока пусто — нет ни одной. */
-  ours: { name: string; folder: string; changes: string[]; notChecked: string[] }[];
+  /** Все прошивки этой машины, которые можно выбрать: заводские пакеты и наши изменённые сборки. */
+  options: FirmwareOption[];
 };
 
 export const GS8_II: CompareCar = {
@@ -107,9 +124,63 @@ export const GS8_II: CompareCar = {
       { pkg: "WWEasyConnect.ZHKJ05", what: "проекция смартфона EasyConnect" },
     ] },
   ],
-  ours: [
+  options: [
     {
-      name: "v1: русский язык по умолчанию",
+      id: "dump-v31",
+      kind: "stock",
+      title: "Полный дамп ГУ V3.1",
+      subtitle: "2024-08-31 · сборка 2024-09-02 · Android 9",
+      about: ["Все разделы головного устройства (system, vendor, ядро, recovery): образ с живой машины с 4PDA.", "Разобран: приложения, язык, режимы экрана ниже."],
+      detailed: true,
+    },
+    {
+      id: "ota-0902",
+      kind: "stock",
+      title: "Обновление ГУ (OTA A/B)",
+      subtitle: "2024-09-02 · Autochips AC8015 (test-keys)",
+      about: ["Пакет обновления в формате A/B, дата та же, что у сборки дампа V3.1.", "Образы внутри пакета с дампом побайтно не сверяли."],
+      detailed: false,
+    },
+    {
+      id: "ota-1206",
+      kind: "stock",
+      title: "Прошивка ГУ (OTA A/B), Luote A60",
+      subtitle: "2023-12-06 · GS8 2024 модельного года",
+      about: ["Внутри Upgrade_Luote/update.zip (806 МБ), подписан тестовыми ключами.", "payload.bin с заголовком CrAU, размер и SHA-256 совпали с payload_properties.txt."],
+      detailed: false,
+    },
+    {
+      id: "ota-1224",
+      kind: "stock",
+      title: "Прошивка ГУ (OTA A/B), Luote A60",
+      subtitle: "2023-12-24",
+      about: ["Та же структура, что у пакета от 06.12.2023: update.zip 806 МБ.", "payload.bin проверен: размер и SHA-256 совпали."],
+      detailed: false,
+    },
+    {
+      id: "ota-1121-a",
+      kind: "stock",
+      title: "Обновление ГУ с CarPlay, комплектация GL",
+      subtitle: "2024-11-21 · сборка a60_a",
+      about: ["Блочное обновление Android 9 (system.new.dat.br, vendor.new.dat.br, ядро, recovery и др.), устройство CBIHU12.", "Распаковывается без ошибок, число блоков не больше размера раздела."],
+      detailed: false,
+    },
+    {
+      id: "ota-1121-b",
+      kind: "stock",
+      title: "Обновление ГУ с CarPlay, кроме комплектации GL",
+      subtitle: "2024-11-21 · сборка a60_b",
+      about: ["Тот же формат, что у a60_a, для остальных комплектаций.", "Распаковывается без ошибок."],
+      detailed: false,
+    },
+    {
+      id: "v1-ru",
+      kind: "ours",
+      baseId: "dump-v31",
+      title: "v1: русский язык по умолчанию",
+      subtitle: "наша сборка на основе дампа V3.1",
+      about: ["Образы system_a и system_b с одной изменённой строкой."],
+      detailed: true,
       folder: "13 Изменённые (наши)/GAC GS8 II/v1 Русский язык по умолчанию",
       changes: ["В system_a и system_b строка ro.product.locale=zh-CN заменена на ru-RU (4 байта, остальное совпадает с заводским побайтно). Заводской оригинал сохранён отдельно в «12 Сток (не менять)»."],
       notChecked: [
