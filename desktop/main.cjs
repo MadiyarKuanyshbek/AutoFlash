@@ -2,7 +2,7 @@
 // Приложение — это тот же интерфейс, что и в браузере, но с настоящими возможностями ПК:
 // Bluetooth LE, COM-порты (USB-кабели и спаренные Bluetooth-адаптеры) и TCP для Wi-Fi адаптеров.
 const { app, BrowserWindow, ipcMain, protocol, net, shell, session, dialog, clipboard } = require("electron");
-const { execFile } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
@@ -569,7 +569,7 @@ function snapshotDir(vin) {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
-ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps }) => {
+ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps, deep }) => {
   if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
   const sh = (cmd, t = 30000) => runAdb(["-s", serial, "shell", ...cmd], t);
   const props = await sh(["getprop"]);
@@ -619,8 +619,94 @@ ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps }) => {
       if (r.ok) pulled.push(a.pkg);
     }
   }
-  return { ok: true, file, summary, features, packages: packages.length, userApps: userApps.map((x) => x.pkg), pulled };
+  // Глубокая копия: системные приложения производителя и, если у блока есть root, образы разделов.
+  let deepInfo = null;
+  if (deep) deepInfo = await deepBackup(serial, dir, stamp, packages, parts.ok ? parts.out : "");
+  return { ok: true, file, summary, features, packages: packages.length, userApps: userApps.map((x) => x.pkg), pulled, deep: deepInfo };
 });
+
+// Копия «как есть» для работы с этой машиной в будущем.
+// 1) Приложения производителя из /system, /vendor, /product: читаются без root (adb pull).
+// 2) Если su доступен, разделы блока копируются побайтно в файлы .img (adb exec-out dd). Без root образы разделов снять нельзя:
+//    тогда приложение честно пишет об этом и не делает вид, что копия полная.
+const DEEP_SKIP_PART = /^(userdata|data|cache|metadata|super|sdcard|persist.*|misc|frp)$/i;
+const DEEP_MAX_PART = 6 * 1024 * 1024 * 1024;
+function freeSpace(dir) {
+  try {
+    const st = fs.statfsSync(dir);
+    return st.bavail * st.bsize;
+  } catch {
+    return Infinity;
+  }
+}
+async function deepBackup(serial, dir, stamp, packages, partsOut) {
+  const out = path.join(dir, `deep-${stamp}`);
+  fs.mkdirSync(out, { recursive: true });
+  const info = { dir: out, systemApps: { pulled: 0, skipped: 0, bytes: 0 }, root: false, partitions: [], notes: [] };
+  // 1) приложения производителя (не из /data)
+  const appsOut = path.join(out, "system-apps");
+  fs.mkdirSync(appsOut, { recursive: true });
+  const BUDGET = 3 * 1024 * 1024 * 1024;
+  for (const a of packages.filter((x) => /^\/(system|vendor|product|system_ext|oem)\//.test(x.apk) && !/^com\.android\.|^android$/.test(x.pkg))) {
+    if (!PKG_RE.test(a.pkg) || !/^\/[A-Za-z0-9_./+\-~=]+\.apk$/.test(a.apk)) continue;
+    if (info.systemApps.bytes > BUDGET || freeSpace(out) < 25 * 1024 * 1024 * 1024) {
+      info.systemApps.skipped++;
+      continue;
+    }
+    const dst = path.join(appsOut, `${a.pkg}.apk`);
+    const r = await runAdb(["-s", serial, "pull", a.apk, dst], 180000);
+    if (r.ok && fs.existsSync(dst)) {
+      info.systemApps.pulled++;
+      info.systemApps.bytes += fs.statSync(dst).size;
+    } else info.systemApps.skipped++;
+  }
+  for (const f of ["/system/build.prop", "/vendor/build.prop", "/system/etc/permissions/platform.xml"]) {
+    await runAdb(["-s", serial, "pull", f, path.join(out, path.basename(path.dirname(f)) + "-" + path.basename(f))], 30000);
+  }
+  // 2) разделы при наличии root
+  const id = await runAdb(["-s", serial, "shell", "su", "-c", "id"], 15000);
+  info.root = /uid=0/.test(id.out);
+  if (!info.root) {
+    info.notes.push("Нет root: образы разделов (system, boot, recovery…) снять нельзя. Для полной копии нужен режим загрузчика и SP Flash Tool/MTKclient (для чипов MediaTek) либо оригинальный файл прошивки из каталога.");
+    fs.writeFileSync(path.join(out, "ПРОЧТИ.txt"), info.notes.join("\n"), "utf8");
+    return info;
+  }
+  const names = [...String(partsOut).matchAll(/ ([A-Za-z0-9_.\-]+) -> \/dev\/block\/(\S+)/g)].map((m) => ({ name: m[1], dev: m[2] }));
+  for (const p of names) {
+    if (DEEP_SKIP_PART.test(p.name) || !/^[A-Za-z0-9_.\-]+$/.test(p.name)) continue;
+    const size = await runAdb(["-s", serial, "shell", "su", "-c", `blockdev --getsize64 /dev/block/by-name/${p.name}`], 15000);
+    const bytes = Number(String(size.out).trim());
+    if (!bytes || bytes > DEEP_MAX_PART) {
+      info.partitions.push({ name: p.name, skipped: bytes ? "слишком большой" : "размер не получен" });
+      continue;
+    }
+    if (freeSpace(out) < bytes + 25 * 1024 * 1024 * 1024) {
+      info.partitions.push({ name: p.name, skipped: "мало места на диске" });
+      continue;
+    }
+    const file = path.join(out, `${p.name}.img`);
+    const ok = await new Promise((resolve) => {
+      const ws = fs.createWriteStream(file);
+      const child = spawn(adbPath(), ["-s", serial, "exec-out", "su", "-c", `dd if=/dev/block/by-name/${p.name} bs=4M`], { windowsHide: true });
+      const timer = setTimeout(() => child.kill(), 30 * 60 * 1000);
+      child.stdout.pipe(ws);
+      child.on("close", () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+      child.on("error", () => resolve(false));
+    });
+    const got = fs.existsSync(file) ? fs.statSync(file).size : 0;
+    if (ok && got === bytes) {
+      info.partitions.push({ name: p.name, size: got, sha256: await sha256File(file) });
+    } else {
+      fs.rmSync(file, { force: true });
+      info.partitions.push({ name: p.name, skipped: "копия не совпала по размеру" });
+    }
+  }
+  fs.writeFileSync(path.join(out, "partitions.json"), JSON.stringify(info.partitions, null, 2), "utf8");
+  return info;
+}
 
 // Вернуть приложения из последнего снимка магнитолы (копии .apk, сделанные до работ). Ставятся по одному, «install -r».
 ipcMain.handle("adb:restore-apps", async (_e, { serial, vin }) => {

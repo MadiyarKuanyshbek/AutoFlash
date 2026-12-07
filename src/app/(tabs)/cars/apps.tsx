@@ -46,10 +46,11 @@ export default function AppsScreen() {
     if (!bridge || !serial || autoSnapped.current === serial) return;
     autoSnapped.current = serial;
     setSnapBusy(true);
-    void bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: true }).then((r) => {
+    void bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: true, deep: true }).then((r) => {
       setSnap(r);
       setSnapBusy(false);
-      note(r.ok ? `Исходное состояние магнитолы сохранено (снимок и копии приложений: ${r.pulled?.length ?? 0})` : `Снимок магнитолы не получился: ${r.error}`);
+      const d = r.deep;
+      note(r.ok ? `Исходное состояние магнитолы сохранено (приложения: ${r.pulled?.length ?? 0}, системные: ${d?.systemApps.pulled ?? 0}, образы разделов: ${d?.root ? d.partitions.filter((p) => p.sha256).length : "нет root, не сняты"})` : `Снимок магнитолы не получился: ${r.error}`);
     });
   }, [bridge, serial, liveScan?.vin]);
 

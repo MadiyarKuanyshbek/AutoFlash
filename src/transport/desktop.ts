@@ -198,7 +198,7 @@ export type DesktopBridge = {
     pickApk(): Promise<string | null>;
     setApkForTest(file: string): Promise<boolean>;
     restoreApps(opts: { serial: string; vin?: string }): Promise<{ ok: boolean; error?: string; from?: string; installed?: string[]; failed?: string[] }>;
-    snapshot(opts: { serial: string; vin?: string; withApps?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[] }>;
+    snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;
   };
   chooser: {
     onList(cb: (payload: { kind: ChooserKind; devices: ChooserDevice[] }) => void): () => void;

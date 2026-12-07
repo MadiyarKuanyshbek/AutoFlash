@@ -18,7 +18,7 @@ const MAX_PARALLEL = 5;
 // Рабочие марки на сейчас: поиск идёт по ним первым; автоскачивание выключено, пока пользователь не включит.
 const FOCUS_DEFAULT = ["Changan", "Jetour", "GAC"];
 // Рабочие модели (сначала GAC, затем Changan): поиск и загрузка идут только по ним, пока список не пуст.
-const FOCUS_MODELS_DEFAULT = ["GAC Empow", "GAC GS8", "GAC GS4", "GAC GS3", "Changan CS55 Plus", "Changan CS75 Plus", "Changan X5 Plus", "Changan CS35 Max", "Changan CS35 Plus", "Changan UNI-V", "Changan UNI-K", "Changan Qiyuan Q07", "Changan CS75 Pro", "Changan Hunter Plus", "Changan Alsvin", "Changan Eado", "GAC M8"];
+const FOCUS_MODELS_DEFAULT = ["GAC Empow", "GAC GS8", "GAC GS4", "GAC GS3", "GAC M8", "Changan"];
 const MAX_DOWNLOAD = 600 * 1024 * 1024;
 const HISTORY_LIMIT = 300;
 const LOG_LIMIT = 300;
@@ -81,8 +81,10 @@ function create(deps) {
   // ───────────── реестр ─────────────
   const kzRank = (m) => { const focus = (state.settings && state.settings.focusBrands) || FOCUS_DEFAULT; const fi = focus.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); if (fi >= 0) return fi - 100; const p = registry.kzPriority || []; const i = p.findIndex((x) => x.toLowerCase() === String(m.make).toLowerCase()); return i < 0 ? 999 : i; };
   const flatName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9а-я]+/g, "");
-  const focusModels = () => ((state.settings && state.settings.focusModels) || FOCUS_MODELS_DEFAULT).map((s) => { const i = String(s).indexOf(" "); return { b: flatName(String(s).slice(0, i)), m: flatName(String(s).slice(i + 1)) }; });
-  const inFocus = (brand, model) => { const f = focusModels(); if (!f.length) return true; const b = flatName(brand); const ms = String(model || "").split(/;s*/).map(flatName); return f.some((x) => x.b === b && ms.some((m) => m === x.m || (x.m.length >= 3 && m.includes(x.m)))); };
+  const focusModels = () => ((state.settings && state.settings.focusModels) || FOCUS_MODELS_DEFAULT).map((s) => { const i = String(s).indexOf(" "); return i < 0 ? { b: flatName(String(s)), m: "" } : { b: flatName(String(s).slice(0, i)), m: flatName(String(s).slice(i + 1)) }; });
+  // гибриды и электромобили не ищем: в Казахстане их мало и работ по ним нет
+  const HYBRID_RE = /\b(iDD|hybrid|PHEV|EREV|DM-?i?|Deepal|Avatr|Shenlan|Nevo|Qiyuan|Lumin|E-?Star|EV)\b/i;
+  const inFocus = (brand, model) => { const f = focusModels(); if (!f.length) return true; const b = flatName(brand); const ms = String(model || "").split(/;s*/).map(flatName); return f.some((x) => x.b === b && (x.m === "" ? !HYBRID_RE.test(String(model || "")) : ms.some((m) => m === x.m || (x.m.length >= 3 && m.includes(x.m))))); };
   const allMakes = () => [...registry.makes, ...state.custom.makes].sort((a, b) => kzRank(a) - kzRank(b));
   const makeInfo = (make) => allMakes().find((m) => m.make === make);
   const findCar = (carId) => {
