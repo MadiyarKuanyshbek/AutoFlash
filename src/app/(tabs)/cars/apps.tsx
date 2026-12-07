@@ -237,6 +237,34 @@ export default function AppsScreen() {
     }
   }
 
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** Передать выбранный файл обновления на магнитолу по Wi-Fi или USB и сверить его контрольную сумму на самой магнитоле. */
+  async function pushToHeadUnit() {
+    if (!bridge || !serial) return;
+    setPushBusy(true);
+    setPushMessage(null);
+    logEvent(`Магнитола ${serial}: передаю ${usbFile?.name ?? "файл"}…`);
+    const r = await bridge.adb.pushFirmware({ serial });
+    setPushBusy(false);
+    if (r.ok) {
+      setPushMessage({ ok: true, text: `Готово: файл лежит на магнитоле в ${r.dest}, размер совпал${r.verifiedOnDevice ? ", контрольная сумма совпала на самой магнитоле" : ", контрольную сумму на магнитоле проверить не удалось (нет sha256sum)"}. Запустите обновление из настроек магнитолы.` });
+      logEvent(`Магнитола ${serial}: файл передан и проверен`);
+    } else {
+      setPushMessage({ ok: false, text: r.error ?? "Передача не удалась" });
+      logEvent(`Магнитола ${serial}: передача файла не удалась`);
+    }
+  }
+
+  /** Попробовать получить права root (нужны для копии разделов). */
+  async function tryRoot() {
+    if (!bridge || !serial) return;
+    const r = await bridge.adb.root({ serial });
+    setPushMessage({ ok: !!r.root, text: r.root ? `Root получен: ${r.via}. Полная копия разделов станет доступна.` : r.error ?? r.note ?? "Root недоступен" });
+    logEvent(`Магнитола ${serial}: root ${r.root ? "есть" : "недоступен"}`);
+  }
+
   async function downloadApp(id: string, title: string) {
     if (!bridge) return;
     setLibBusy(id);
@@ -400,6 +428,14 @@ export default function AppsScreen() {
         ))}
         <Button title={usbBusy ? "Копирую и проверяю…" : "Скопировать на флешку и проверить"} disabled={usbBusy || !usbFile || !usbDrive} onPress={() => void copyToUsb()} />
         {usbMessage ? <Badge tone={usbMessage.ok ? "good" : "bad"} text={usbMessage.text} /> : null}
+        {serial ? (
+          <>
+            <Muted>Магнитола подключена ({serial}): файл можно передать прямо на неё по Wi-Fi или USB-кабелю. Приложение сверит размер и контрольную сумму на самой магнитоле, установку запускаете вы из её настроек.</Muted>
+            <Button title={pushBusy ? "Передаю и проверяю…" : "Передать на магнитолу и проверить"} disabled={pushBusy || !usbFile} onPress={() => void pushToHeadUnit()} />
+            <Button title="Получить root (для полной копии системы)" kind="ghost" onPress={() => void tryRoot()} />
+            {pushMessage ? <Badge tone={pushMessage.ok ? "good" : "bad"} text={pushMessage.text} /> : null}
+          </>
+        ) : null}
       </Card>
 
       {serial ? (

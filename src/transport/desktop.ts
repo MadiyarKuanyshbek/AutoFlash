@@ -137,6 +137,7 @@ export type DesktopBridge = {
     downloads(): Promise<DiscoveryDownloads>;
     enqueueDownloads(opts: { scope?: "free"; keys?: string[]; brand?: string; includeAllByd?: boolean }): Promise<DiscoveryDownloads & { added: number }>;
     addLink(opts: { url: string; brand?: string; model?: string; title?: string; sourcePage?: string }): Promise<{ ok: boolean; error?: string; files?: number; added?: number; queued?: number; keys?: string[] }>;
+    purgeIsolated(opts?: { names?: string[]; reason?: string }): Promise<{ ok: boolean; files: number; gb: number }>;
     freeFiles(opts?: { keepBrands?: string[]; dryRun?: boolean }): Promise<{ ok: boolean; dryRun: boolean; files: number; gb: number; brands: Record<string, number> }>;
     clearDownloads(): Promise<DiscoveryDownloads>;
     export(opts: { format: "csv" | "json" | "xlsx" | "reports"; make?: string; model?: string; kind?: "all" | "file" }): Promise<{ ok: boolean; file?: string; count?: number; error?: string }>;
@@ -198,6 +199,8 @@ export type DesktopBridge = {
     pickApk(): Promise<string | null>;
     setApkForTest(file: string): Promise<boolean>;
     restoreApps(opts: { serial: string; vin?: string }): Promise<{ ok: boolean; error?: string; from?: string; installed?: string[]; failed?: string[] }>;
+    root(opts: { serial: string }): Promise<{ ok: boolean; error?: string; root?: boolean; via?: string | null; note?: string }>;
+    pushFirmware(opts: { serial: string }): Promise<{ ok: boolean; error?: string; dest?: string; size?: number; sha256?: string; verifiedOnDevice?: boolean }>;
     snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;
   };
   chooser: {

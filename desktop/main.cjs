@@ -664,8 +664,23 @@ async function deepBackup(serial, dir, stamp, packages, partsOut) {
     await runAdb(["-s", serial, "pull", f, path.join(out, path.basename(path.dirname(f)) + "-" + path.basename(f))], 30000);
   }
   // 2) разделы при наличии root
-  const id = await runAdb(["-s", serial, "shell", "su", "-c", "id"], 15000);
-  info.root = /uid=0/.test(id.out);
+  // Способы получить права: уже root (отладочные сборки userdebug), «adb root» (userdebug/eng), затем su
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let rootVia = null;
+  if (/uid=0/.test((await runAdb(["-s", serial, "shell", "id"], 15000)).out)) rootVia = "adbd";
+  if (!rootVia) {
+    const rr = await runAdb(["-s", serial, "root"], 20000);
+    if (!/cannot run as root|not permitted|unauthorized|error/i.test(rr.out)) {
+      await wait(2500);
+      if (String(serial).includes(":")) await runAdb(["connect", serial], 15000);
+      await wait(1500);
+      if (/uid=0/.test((await runAdb(["-s", serial, "shell", "id"], 15000)).out)) rootVia = "adb-root";
+    }
+  }
+  if (!rootVia && /uid=0/.test((await runAdb(["-s", serial, "shell", "su", "-c", "id"], 15000)).out)) rootVia = "su";
+  info.root = !!rootVia;
+  info.rootVia = rootVia;
+  const asRoot = (cmd) => (rootVia === "su" ? ["su", "-c", cmd] : [cmd]);
   if (!info.root) {
     info.notes.push("Нет root: образы разделов (system, boot, recovery…) снять нельзя. Для полной копии нужен режим загрузчика и SP Flash Tool/MTKclient (для чипов MediaTek) либо оригинальный файл прошивки из каталога.");
     fs.writeFileSync(path.join(out, "ПРОЧТИ.txt"), info.notes.join("\n"), "utf8");
@@ -674,7 +689,7 @@ async function deepBackup(serial, dir, stamp, packages, partsOut) {
   const names = [...String(partsOut).matchAll(/ ([A-Za-z0-9_.\-]+) -> \/dev\/block\/(\S+)/g)].map((m) => ({ name: m[1], dev: m[2] }));
   for (const p of names) {
     if (DEEP_SKIP_PART.test(p.name) || !/^[A-Za-z0-9_.\-]+$/.test(p.name)) continue;
-    const size = await runAdb(["-s", serial, "shell", "su", "-c", `blockdev --getsize64 /dev/block/by-name/${p.name}`], 15000);
+    const size = await runAdb(["-s", serial, "shell", ...asRoot(`blockdev --getsize64 /dev/block/by-name/${p.name}`)], 15000);
     const bytes = Number(String(size.out).trim());
     if (!bytes || bytes > DEEP_MAX_PART) {
       info.partitions.push({ name: p.name, skipped: bytes ? "слишком большой" : "размер не получен" });
@@ -687,14 +702,19 @@ async function deepBackup(serial, dir, stamp, packages, partsOut) {
     const file = path.join(out, `${p.name}.img`);
     const ok = await new Promise((resolve) => {
       const ws = fs.createWriteStream(file);
-      const child = spawn(adbPath(), ["-s", serial, "exec-out", "su", "-c", `dd if=/dev/block/by-name/${p.name} bs=4M`], { windowsHide: true });
+      const child = spawn(adbPath(), ["-s", serial, "exec-out", ...asRoot(`dd if=/dev/block/by-name/${p.name} bs=4M`)], { windowsHide: true });
       const timer = setTimeout(() => child.kill(), 30 * 60 * 1000);
       child.stdout.pipe(ws);
-      child.on("close", () => {
+      // ждём, пока файл целиком сброшен на диск, и только потом сверяем размер
+      ws.on("finish", () => {
         clearTimeout(timer);
         resolve(true);
       });
-      child.on("error", () => resolve(false));
+      child.on("error", () => {
+        clearTimeout(timer);
+        ws.destroy();
+        resolve(false);
+      });
     });
     const got = fs.existsSync(file) ? fs.statSync(file).size : 0;
     if (ok && got === bytes) {
@@ -723,6 +743,55 @@ ipcMain.handle("adb:restore-apps", async (_e, { serial, vin }) => {
     (r.ok ? installed : failed).push(a.replace(/\.apk$/i, ""));
   }
   return { ok: failed.length === 0, from: appsDirs[0], installed, failed };
+});
+
+// Получить права root на магнитоле: у отладочных сборок (userdebug) достаточно «adb root»; у серийных — только su, если он есть.
+ipcMain.handle("adb:root", async (_e, { serial }) => {
+  if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const isRoot = async () => /uid=0/.test((await runAdb(["-s", serial, "shell", "id"], 15000)).out);
+  if (await isRoot()) return { ok: true, root: true, via: "уже root" };
+  const rr = await runAdb(["-s", serial, "root"], 20000);
+  if (!/cannot run as root|not permitted|unauthorized/i.test(rr.out)) {
+    await wait(2500);
+    if (String(serial).includes(":")) await runAdb(["connect", serial], 15000);
+    await wait(1500);
+    if (await isRoot()) return { ok: true, root: true, via: "adb root (отладочная сборка)" };
+  }
+  const su = await runAdb(["-s", serial, "shell", "su", "-c", "id"], 15000);
+  if (/uid=0/.test(su.out)) return { ok: true, root: true, via: "su" };
+  return { ok: true, root: false, via: null, note: "Серийная сборка без root: «adb root» запрещён, su нет. Права root через AutoFlash не получить; нужен загрузчик или сервисный режим производителя." };
+});
+
+// Передать выбранный файл обновления на магнитолу по ADB (Wi-Fi или USB) и сверить контрольную сумму на самой магнитоле.
+// Установку запускает сама магнитола из своих настроек: AutoFlash ничего не прошивает в обход неё.
+ipcMain.handle("adb:push-firmware", async (_e, { serial }) => {
+  if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  if (!usbFile || !fs.existsSync(usbFile)) return { ok: false, error: "Сначала выберите файл обновления" };
+  const size = fs.statSync(usbFile).size;
+  const safeName = path.basename(usbFile).replace(/[^A-Za-z0-9._-]+/g, "_") || "update.zip";
+  const dir = "/sdcard/AutoFlash";
+  const dest = `${dir}/${safeName}`;
+  await runAdb(["-s", serial, "shell", "mkdir", "-p", dir], 15000);
+  const before = await sha256File(usbFile);
+  const push = await runAdb(["-s", serial, "push", usbFile, dest], 4 * 60 * 60 * 1000);
+  if (!push.ok && !/pushed|bytes in/i.test(push.out)) {
+    await runAdb(["-s", serial, "shell", "rm", "-f", dest], 15000);
+    return { ok: false, error: "Передача не удалась: " + push.out.slice(0, 300) };
+  }
+  const st = await runAdb(["-s", serial, "shell", "stat", "-c", "%s", dest], 15000);
+  const remoteSize = Number(String(st.out).trim());
+  if (remoteSize !== size) {
+    await runAdb(["-s", serial, "shell", "rm", "-f", dest], 15000);
+    return { ok: false, error: `Размер на магнитоле ${remoteSize || "неизвестен"}, ожидалось ${size}: файл удалён с магнитолы` };
+  }
+  const sum = await runAdb(["-s", serial, "shell", "sha256sum", dest], 30 * 60 * 1000);
+  const remote = (String(sum.out).match(/(?<![a-f0-9])[a-f0-9]{64}(?![a-f0-9])/i) || [])[0]?.toLowerCase() || null;
+  if (remote && remote !== before) {
+    await runAdb(["-s", serial, "shell", "rm", "-f", dest], 15000);
+    return { ok: false, error: "Контрольная сумма на магнитоле не совпала с исходной: файл удалён с магнитолы" };
+  }
+  return { ok: true, dest, size, sha256: before, verifiedOnDevice: !!remote };
 });
 
 ipcMain.handle("adb:pick-apk", async () => {

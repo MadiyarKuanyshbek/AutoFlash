@@ -1414,6 +1414,29 @@ function create(deps) {
     }
     return { ok: true, dryRun: !!opts?.dryRun, files, gb: Math.round(bytes / 1e8) / 10, brands };
   });
+  // Удалить изолированные заражённые файлы (по решению владельца). Запись остаётся с пометкой, ссылка на файл снимается.
+  H("purge-isolated", async (opts) => {
+    let files = 0;
+    let bytes = 0;
+    for (const r of Object.values(state.results)) {
+      if (!r.isolatedPath) continue;
+      if (opts?.names && !opts.names.includes(r.fileName)) continue;
+      try {
+        const sz = fs.existsSync(r.isolatedPath) ? fs.statSync(r.isolatedPath).size : 0;
+        fs.rmSync(r.isolatedPath, { force: true });
+        bytes += sz;
+        files++;
+        r.isolatedRemoved = { at: Date.now(), path: r.isolatedPath, reason: opts?.reason || "удалён владельцем" };
+        r.isolatedPath = null;
+        r.storedPath = null;
+        r.downloaded = false;
+      } catch (e) {
+        log("warn", `Не удалось удалить изолированный файл ${r.fileName}: ${e.message}`);
+      }
+    }
+    save();
+    return { ok: true, files, gb: Math.round(bytes / 1e8) / 10 };
+  });
   H("clear-downloads", () => {
     dl().queue = dl().queue.filter((k) => dlActive.has(k));
     save();
