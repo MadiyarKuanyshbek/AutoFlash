@@ -49,7 +49,7 @@ export const GS8_II: CompareCar = {
     { label: "Система", value: "Android 9 (SDK 28), патч безопасности 2018-08-05" },
     { label: "Язык по умолчанию", value: "китайский (zh-CN)" },
     { label: "Плотность экрана", value: "160 dpi" },
-    { label: "Сборка", value: "тестовая (userdebug, test-keys): вероятно, доступен adb root" },
+    { label: "Тип сборки", value: "тестовая (userdebug, test-keys): вероятно, доступен adb root" },
     { label: "Лаунчер", value: "ZHLauncher (родной, режимы вождения с картинкой машины)" },
     { label: "Приложений в системе", value: "99 приложений (APK) в system/app и system/priv-app" },
   ],

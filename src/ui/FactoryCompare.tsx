@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import type { CompareCar } from "../core/firmwareCompare";
-import { Badge, Body, Card, H2, Muted, Row, colors } from "./kit";
+import { Body, Card, H2, Muted, colors } from "./kit";
+
+/** Строка «название — значение»: названия в ровном столбце слева, значения выровнены по левому краю и переносятся. */
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <Muted style={{ width: 150 }}>{label}</Muted>
+      <Body style={{ flex: 1, flexShrink: 1 }}>{value}</Body>
+    </View>
+  );
+}
 
 // Картинки — настоящие файлы из заводской прошивки GS8 II (ZHLauncher.apk).
 const BACKGROUNDS: Record<string, number> = {
@@ -62,13 +72,13 @@ export function FactoryCompare({ car, side }: { car: CompareCar; side: "before" 
 
           <Card>
             <H2>Заводская прошивка</H2>
-            <Row label="Что это" value={car.firmware.name} />
-            <Row label="Платформа" value={`${car.firmware.platform}, ${car.firmware.android}`} />
-            <Row label="Сборка" value={`${car.firmware.build}, ${car.firmware.date}`} />
-            <Muted>{car.firmware.sourceNote}</Muted>
+            <Fact label="Что это" value={car.firmware.name} />
+            <Fact label="Платформа" value={`${car.firmware.platform}, ${car.firmware.android}`} />
+            <Fact label="Версия сборки" value={`${car.firmware.build}, ${car.firmware.date}`} />
             {car.facts.map((f) => (
-              <Row key={f.label} label={f.label} value={f.value} />
+              <Fact key={f.label} label={f.label} value={f.value} />
             ))}
+            <Muted>{car.firmware.sourceNote}</Muted>
           </Card>
 
           <Card tone="warn">
@@ -81,19 +91,17 @@ export function FactoryCompare({ car, side }: { car: CompareCar; side: "before" 
           {car.appGroups.map((g) => (
             <Card key={g.title}>
               <H2>{g.title}</H2>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {g.apps.map((a) => (
-                  <View key={a.pkg} style={{ gap: 2, minWidth: 150, flexGrow: 1, flexBasis: 150 }}>
-                    <Body>{a.what}</Body>
-                    <Muted>{a.pkg}</Muted>
-                  </View>
-                ))}
-              </View>
+              {g.apps.map((a) => (
+                <View key={a.pkg} style={{ flexDirection: "row", alignItems: "baseline", gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                  <Body style={{ flex: 1 }}>{a.what}</Body>
+                  <Muted style={{ width: 190, fontFamily: "monospace", textAlign: "right" }}>{a.pkg}</Muted>
+                </View>
+              ))}
             </Card>
           ))}
 
           <Card>
-            <Badge text="Что здесь не проверено" tone="muted" />
+            <H2>Что здесь не проверено</H2>
             {car.notChecked.map((n) => (
               <Muted key={n}>• {n}</Muted>
             ))}
