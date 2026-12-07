@@ -29,7 +29,7 @@ const KNOWN = {
   "05c3f05549": { model: "CS35 Plus", year: "2020", kind: "Обновление ГУ и MCU (Beta)", ver: "OS_S111HW-3.0_V1.01-20201014 (2020-10-27), исправлен сбой часов", platform: "штатное ГУ, Freescale i.MX6, Android 4.4", note: "Самая новая из найденных для CS35 Plus 1G. MD5 внутреннего update.zip совпал." },
   ee508d5fbf: { model: "CS35 Plus", year: "2019", kind: "Обновление ГУ, MCU, голос iFlytek, TBOX", ver: "OS_S111-3.0_TX_V1.03-190823, MCU S111_200_20190816", platform: "штатное ГУ, Freescale i.MX6", note: "Полный комплект с SoundData и TBOX. MD5 внутреннего update.zip совпал." },
   "2f9b75162a": { model: "CS35 Plus", year: "2019", kind: "Обновление ГУ, MCU и голос iFlytek", ver: "OS_S111-3.0_GD_V1.01-190823", platform: "штатное ГУ, Freescale i.MX6", note: "Вариант GD. MD5 внутреннего update.zip совпал." },
-  "6c5bacd1f5": { model: "CS75 (FL)", year: "2019", kind: "Обновление ГУ, MCU, голос, TBOX", ver: "IncallUpgrade V1.3.6-20190911, MCU V1.0.0-20190823", platform: "штатное ГУ Changan", note: "MD5 update.zip и McuAppUpdate.img совпали с md5.txt." },
+  "6c5bacd1f5": { model: "CS75 FL", year: "2019", kind: "Обновление ГУ, MCU, голос, TBOX", ver: "IncallUpgrade V1.3.6-20190911, MCU V1.0.0-20190823", platform: "штатное ГУ Changan", note: "MD5 update.zip и McuAppUpdate.img совпали с md5.txt." },
   a7c744c13c: { model: "GS8 II", year: "2024", kind: "Дамп раздела backup", ver: "V3.1 от 2024-08-31", platform: "штатное ГУ AC8015", note: "Часть полного дампа разделов (4PDA)." },
   "1990588295": { model: "GS8 II", year: "2024", kind: "Дамп раздела system_a (ext4)", ver: "V3.1 от 2024-08-31, сборка full_ac8x_demo userdebug 2024-09-02", platform: "штатное ГУ AC8015, Android 9", note: "Читается как ext4. Сборка userdebug/test-keys: вероятно, доступен adb root." },
   "31e790d691": { model: "GS8 II", year: "2024", kind: "Дамп раздела system_b (ext4)", ver: "V3.1 от 2024-08-31", platform: "штатное ГУ AC8015, Android 9", note: "Второй слот A/B." },
@@ -50,12 +50,13 @@ for (const r of recs) {
   seen.set(r.sha256, r);
   const k = KNOWN[r.sha256.slice(0, 10)];
   if (!k) unknown.push(r);
-  const model = clean(k?.model || String(r.model || "модель не определена").replace(/\s*\(\dG\)$/, ""));
+  const model = clean((k?.model || String(r.model || "модель не определена")).replace(/^(GAC|Changan)\s+/i, "").replace(/\s*\((\dG|FL)\)$/, "").replace(/^CS75$/, "CS75 FL"));
+  const isDump = !k && /\.bin$/i.test(r.fileName) && /GS8 II/.test(model);
   const ext = path.extname(r.storedPath);
-  const kind = k?.kind || "Прошивка (не разобрана)";
+  const kind = k?.kind || (isDump ? `Дамп раздела ${r.fileName.replace(/\.bin$/i, "")}` : "Прошивка (не разобрана)");
   const ver = k?.ver || r.softwareVersion || r.firmwareName || r.fileName;
   const newName = clean(`${r.brand} ${model} — ${kind} — ${ver}`) + ext;
-  rows.push({ r, k, model, kind, ver, newName, dir: path.join(out, clean(r.brand), clean(model)) });
+  rows.push({ r, k, model, kind, ver, newName, dir: path.join(out, clean(r.brand), clean(model), ...(isDump || /^Дамп/.test(k?.kind || "") ? ["Дамп ГУ V3.1 (2024-08-31)"] : [])) });
 }
 
 fs.rmSync(out, { recursive: true, force: true });
