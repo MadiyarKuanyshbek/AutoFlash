@@ -17,6 +17,7 @@ export default function CarsLayout() {
       <Stack.Screen name="coding" options={{ title: "Кодирование блока" }} />
       <Stack.Screen name="task" options={{ title: "Как это сделать" }} />
       <Stack.Screen name="apps" options={{ title: "Приложения и русификация" }} />
+      <Stack.Screen name="compare" options={{ title: "До и после" }} />
       <Stack.Screen name="builder" options={{ title: "Конструктор пакета" }} />
     </Stack>
   );

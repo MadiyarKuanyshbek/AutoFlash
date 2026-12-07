@@ -1,0 +1,111 @@
+// Данные экрана «До и после» для прошивок ГУ.
+// «До» — это то, что реально найдено внутри заводской прошивки (разобрано из файлов). «После» пока пустое:
+// пока мы ничего не улучшили и не изменили, приложение ничего не обещает и не показывает.
+
+export type DriveMode = { id: string; label: string };
+
+export type AppGroup = { title: string; apps: { pkg: string; what: string }[] };
+
+export type CompareCar = {
+  id: string;
+  title: string;
+  years: string;
+  firmware: { name: string; date: string; platform: string; android: string; build: string; sourceNote: string };
+  /** Режимы главного экрана: фоновые картинки и машина — настоящие файлы из прошивки (подключаются в экране). */
+  modes: DriveMode[];
+  facts: { label: string; value: string }[];
+  /** Чего в заводской прошивке НЕТ (проверено по списку файлов системы). */
+  missing: string[];
+  appGroups: AppGroup[];
+  notChecked: string[];
+};
+
+export const GS8_II: CompareCar = {
+  id: "gac-gs8-ii",
+  title: "GAC GS8 II",
+  years: "примерно 2022–2025 (по датам прошивок)",
+  firmware: {
+    name: "Полный дамп ГУ V3.1 от 2024-08-31",
+    date: "сборка 2024-09-02",
+    platform: "Autochips AC8015",
+    android: "Android 9",
+    build: "full_ac8x_demo, userdebug, test-keys",
+    sourceNote: "Дамп с 4PDA (тема штатного ГУ GS8 II). Файлы лежат в «11 Прошивки по машинам\\GAC\\GS8 II\\Дамп ГУ V3.1».",
+  },
+  modes: [
+    { id: "main", label: "Главный экран" },
+    { id: "normal", label: "Нормальный" },
+    { id: "eco", label: "Эко" },
+    { id: "sport", label: "Спорт" },
+    { id: "snow", label: "Снег" },
+    { id: "sand", label: "Песок" },
+    { id: "mud", label: "Грязь" },
+  ],
+  facts: [
+    { label: "Система", value: "Android 9 (SDK 28), патч безопасности 2018-08-05" },
+    { label: "Язык по умолчанию", value: "китайский (zh-CN)" },
+    { label: "Плотность экрана", value: "160 dpi" },
+    { label: "Сборка", value: "тестовая (userdebug, test-keys): вероятно, доступен adb root" },
+    { label: "Лаунчер", value: "ZHLauncher (родной, режимы вождения с картинкой машины)" },
+    { label: "Приложений в системе", value: "99 приложений (APK) в system/app и system/priv-app" },
+  ],
+  missing: [
+    "Навигатор: в системе только заглушка CarMapsPlaceholder, настоящих карт нет",
+    "Яндекс Навигатор, Яндекс Музыка, YouTube, RuStore, Google Play",
+    "Android Auto и приложения для беспроводной проекции смартфона (есть только EasyConnect)",
+  ],
+  appGroups: [
+    { title: "Главный экран и оболочка", apps: [
+      { pkg: "ZHLauncher", what: "главный экран" },
+      { pkg: "ZHSystemUI", what: "панели и шторка" },
+      { pkg: "WallpaperCropper", what: "обои" },
+      { pkg: "ScreenSaver", what: "заставка" },
+    ] },
+    { title: "Медиа", apps: [
+      { pkg: "ZHRadio", what: "радио" },
+      { pkg: "ZHDab", what: "цифровое радио DAB" },
+      { pkg: "ZHMusic", what: "музыка" },
+      { pkg: "ZHVideo", what: "видео" },
+      { pkg: "AtcGallery2", what: "галерея" },
+      { pkg: "SoundRecorder", what: "диктофон" },
+    ] },
+    { title: "Телефон", apps: [
+      { pkg: "CarDialerApp", what: "звонки" },
+      { pkg: "ZHBluetooth", what: "Bluetooth" },
+      { pkg: "CarMessengerApp", what: "сообщения" },
+      { pkg: "Contacts", what: "контакты" },
+    ] },
+    { title: "Машина", apps: [
+      { pkg: "ZHAc", what: "климат" },
+      { pkg: "CarHvacApp", what: "климат (системный)" },
+      { pkg: "MyCar", what: "моя машина" },
+      { pkg: "DriveControl", what: "режимы вождения" },
+      { pkg: "ZHCanService", what: "связь по шине CAN" },
+      { pkg: "MeterController", what: "панель приборов" },
+      { pkg: "AVMPlayer", what: "камеры, круговой обзор" },
+      { pkg: "ZHTbox", what: "модуль связи TBOX" },
+      { pkg: "ZHUserManual", what: "руководство пользователя" },
+    ] },
+    { title: "Настройки и обновление", apps: [
+      { pkg: "ZHSettings", what: "настройки" },
+      { pkg: "AtcCarSettings", what: "настройки машины" },
+      { pkg: "ZHOTAUpdate", what: "обновление по воздуху" },
+      { pkg: "SystemUpdater", what: "системное обновление" },
+      { pkg: "PersonalCenter", what: "личный кабинет" },
+    ] },
+    { title: "Сервис и прочее", apps: [
+      { pkg: "FactoryTools", what: "заводские инструменты" },
+      { pkg: "AtcEngineerMode", what: "инженерное меню" },
+      { pkg: "AtcBrowser", what: "браузер" },
+      { pkg: "EStrongs", what: "файловый менеджер ES" },
+      { pkg: "WWEasyConnect.ZHKJ05", what: "проекция смартфона EasyConnect" },
+    ] },
+  ],
+  notChecked: [
+    "Это не снимок экрана работающей машины. Картинки (фоны режимов и машина) настоящие, взяты из файлов прошивки, но расположение плиток на экране не воспроизведено.",
+    "Названия приложений даны по именам пакетов, русские подписи в интерфейсе машины могут отличаться.",
+    "Версия на конкретной машине может отличаться от дампа.",
+  ],
+};
+
+export const COMPARE_CARS: CompareCar[] = [GS8_II];
