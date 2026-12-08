@@ -22,7 +22,7 @@ describe("firmwareCompare", () => {
 });
 
 describe("наши сборки", () => {
-  it("у GS8 II есть v1 с непроверенными пунктами и путём в папке «13»", () => {
+  it("у GS8 II есть v2 с непроверенными пунктами и путём в папке «13»", () => {
     const o = compareFor("GAC", "GS8 II")!.options.filter((x) => x.kind === "ours");
     expect(o.length).toBeGreaterThan(0);
     for (const x of o) {

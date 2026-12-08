@@ -794,6 +794,29 @@ ipcMain.handle("adb:push-firmware", async (_e, { serial }) => {
   return { ok: true, dest, size, sha256: before, verifiedOnDevice: !!remote };
 });
 
+// Возможности root: проверка, запись в /system, запись образа в неактивный слот A/B, переключение слота (см. roottools.cjs).
+const rootTools = require("./roottools.cjs");
+ipcMain.handle("adb:root-probe", async (_e, { serial }) => rootTools.probe(runAdb, serial));
+ipcMain.handle("adb:remount", async (_e, { serial }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.remountSystem(runAdb, serial) : { ok: false, error: "Некорректное устройство" }));
+ipcMain.handle("adb:system-push", async (_e, { serial, remote }) => {
+  if (!usbFile || !fs.existsSync(usbFile)) return { ok: false, error: "Сначала выберите файл" };
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const backupLocal = path.join(app.getPath("documents"), "AutoFlash", "5 Копии данных приложения", "Оригиналы из системы", `${stamp}_${path.basename(String(remote))}`);
+  return rootTools.pushSystemFile(runAdb, serial, { local: usbFile, remote: String(remote), backupLocal });
+});
+ipcMain.handle("adb:flash-slot", async (_e, { serial, base, confirm }) => {
+  if (!pickedImage || !fs.existsSync(pickedImage)) return { ok: false, error: "Сначала выберите файл образа" };
+  return rootTools.flashInactiveSlot(runAdb, serial, { image: pickedImage, base: String(base || "system"), confirm: confirm === true });
+});
+ipcMain.handle("adb:set-slot", async (_e, { serial, index }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.setActiveSlot(runAdb, serial, index) : { ok: false, error: "Некорректное устройство" }));
+ipcMain.handle("adb:pick-image", async () => {
+  const r = await dialog.showOpenDialog(win, { title: "Выберите образ раздела (.bin/.img)", properties: ["openFile"], filters: [{ name: "Образ раздела", extensions: ["bin", "img"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  pickedImage = r.filePaths[0];
+  return { path: pickedImage, size: fs.statSync(pickedImage).size };
+});
+let pickedImage = null;
+
 ipcMain.handle("adb:pick-apk", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Выберите приложение (.apk)", defaultPath: appsDir(), properties: ["openFile"], filters: [{ name: "Приложение Android", extensions: ["apk"] }] });
   if (r.canceled || !r.filePaths[0]) return null;

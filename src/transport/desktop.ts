@@ -24,6 +24,10 @@ export type DiscoveryItem = {
   labels?: string[]; publishedSha256?: string[]; sha256?: string | null; hashMatched?: boolean; progress?: { stage: string; done: number; total: number } | null; policy?: string | null; lastError?: string | null; tags?: string[];
   readiness?: { level: "ready" | "checking" | "link" | "problem"; label: string; rank: number }; purpose?: string; warranty?: "official" | "modified" | "unknown";
 };
+export type RootProbe = {
+  ok: boolean; error?: string; root?: boolean; via?: string | null; model?: string; build?: string; type?: string; tags?: string; debuggable?: boolean; adbSecure?: string | null;
+  ab?: boolean; slot?: string; otherSlot?: string; partitions?: string[]; freeDataMb?: number | null; freeSystemMb?: number | null; verity?: string; canWriteSystem?: boolean; canFlashSlot?: boolean; notes?: string[];
+};
 export type DiscoveryCar = { brand: string; model: string; factory: DiscoveryItem[]; modified: DiscoveryItem[]; ready: number; total: number };
 export type DiscoveryRecord = DiscoveryItem & Record<string, unknown> & { statusText?: string; searchHistory: { at: number; provider: string; strategy: string; query: string }[]; report: Record<string, unknown> | null };
 export type DiscoveryBrandRow = { brand: string; zh: string | null; modelsInRegistry: number; modelsWithResults: number; sources: number; filesFound: number; downloaded: number; hashMatched: number; archiveValid: number; docs: number; pending: number; exhaustedModels: number };
@@ -200,6 +204,12 @@ export type DesktopBridge = {
     setApkForTest(file: string): Promise<boolean>;
     restoreApps(opts: { serial: string; vin?: string }): Promise<{ ok: boolean; error?: string; from?: string; installed?: string[]; failed?: string[] }>;
     root(opts: { serial: string }): Promise<{ ok: boolean; error?: string; root?: boolean; via?: string | null; note?: string }>;
+    rootProbe(opts: { serial: string }): Promise<RootProbe>;
+    remount(opts: { serial: string }): Promise<{ ok: boolean; rw?: boolean; error?: string; notes?: string[]; needsReboot?: boolean }>;
+    systemPush(opts: { serial: string; remote: string }): Promise<{ ok: boolean; error?: string; detail?: string; remote?: string; sha256?: string; replacedExisting?: boolean; backup?: string | null }>;
+    pickImage(): Promise<{ path: string; size: number } | null>;
+    flashSlot(opts: { serial: string; base?: string; confirm: boolean }): Promise<{ ok: boolean; error?: string; written?: string; bytes?: number; sha256?: string; currentSlot?: string; nextSlot?: string; note?: string }>;
+    setSlot(opts: { serial: string; index: 0 | 1 }): Promise<{ ok: boolean; error?: string; current?: string; note?: string }>;
     pushFirmware(opts: { serial: string }): Promise<{ ok: boolean; error?: string; dest?: string; size?: number; sha256?: string; verifiedOnDevice?: boolean }>;
     snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;
   };
