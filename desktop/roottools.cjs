@@ -226,7 +226,16 @@ async function applyRegional(adb, serial, { locale = "ru-RU", timezone = "Asia/A
   const read = async (k) => String((await adb(sh(serial, `getprop ${k}`), 15000)).out).trim();
   const got = { locale: await read("persist.sys.locale"), timezone: await read("persist.sys.timezone") };
   if (got.locale !== locale || got.timezone !== timezone) return { ok: false, error: "Магнитола не приняла значения (свойства только для чтения?)", got };
-  return { ok: true, got, note: "Значения записаны. Перезагрузите магнитолу, чтобы язык и время применились везде." };
+  // Клавиатура: если на магнитоле есть стандартная Android-клавиатура (в ней есть русская раскладка), включаем и выбираем её. Не получилось: не ошибка.
+  const LATIN = "com.android.inputmethod.latin/.LatinIME";
+  let keyboard = false;
+  const imes = String((await adb(sh(serial, "ime list -s"), 15000)).out);
+  if (imes.split(/\r?\n/).some((l) => l.trim() === LATIN)) {
+    await adb(sh(serial, `ime enable ${LATIN}`), 15000);
+    await adb(sh(serial, `ime set ${LATIN}`), 15000);
+    keyboard = String((await adb(sh(serial, "settings get secure default_input_method"), 15000)).out).trim() === LATIN;
+  }
+  return { ok: true, got, keyboard, note: "Значения записаны." + (keyboard ? " Выбрана стандартная клавиатура (есть русская раскладка)." : " Клавиатуру не меняли: если нет русской раскладки, выберите её в настройках.") + " Перезагрузите магнитолу, чтобы язык и время применились везде." };
 }
 
 module.exports = { applyRegional, parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };

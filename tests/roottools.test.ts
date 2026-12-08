@@ -12,8 +12,8 @@ const np = async () => {};
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 /** Простая модель магнитолы: умеет ровно те команды, что использует roottools. */
-function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string; ab?: boolean; freeDataKb?: number; corrupt?: boolean; partSize?: number; roProps?: boolean } = {}) {
-  const st = { root: false, canRoot: opts.root ?? true, files: {} as Record<string, string>, parts: {} as Record<string, string>, sizes: {} as Record<string, number>, log: [] as string[], activeSlot: opts.slot ?? "_a" };
+function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string; ab?: boolean; freeDataKb?: number; corrupt?: boolean; partSize?: number; roProps?: boolean; latin?: boolean } = {}) {
+  const st = { ime: undefined as string | undefined, root: false, canRoot: opts.root ?? true, files: {} as Record<string, string>, parts: {} as Record<string, string>, sizes: {} as Record<string, number>, log: [] as string[], activeSlot: opts.slot ?? "_a" };
   const props: Record<string, string> = {
     "ro.build.display.id": "full_ac8x_demo-userdebug 9 PI test-keys",
     "ro.build.type": "userdebug",
@@ -48,6 +48,13 @@ function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string;
     }
     if (cmd === "id") return out(st.root ? "uid=0(root) gid=0(root)\n" : "uid=2000(shell)\n");
     if (cmd === "su -c id") return out("su: not found\n", false);
+    if (cmd === "ime list -s") return out(opts.latin === false ? "com.sohu.inputmethod.pinyin/.PinyinIME\n" : "com.sohu.inputmethod.pinyin/.PinyinIME\ncom.android.inputmethod.latin/.LatinIME\n");
+    if (cmd.startsWith("ime set ")) {
+      st.ime = cmd.slice(8);
+      return out("Input method " + st.ime + " selected\n");
+    }
+    if (cmd.startsWith("ime enable ")) return out("");
+    if (cmd === "settings get secure default_input_method") return out((st.ime ?? "com.sohu.inputmethod.pinyin/.PinyinIME") + "\n");
     if (cmd.startsWith("setprop ")) {
       const [, k, v] = cmd.split(" ");
       if (!opts.roProps) props[k] = v;
@@ -221,6 +228,15 @@ describe("язык и время на работающей магнитоле", 
     expect(r.ok).toBe(true);
     expect(r.got).toEqual({ locale: "ru-RU", timezone: "Asia/Aqtobe" });
     expect(d.st.log.some((l: string) => l.includes("auto_time_zone 0"))).toBe(true);
+  });
+  it("выбирает стандартную клавиатуру с русской раскладкой, если она есть, и не падает, если её нет", async () => {
+    const d = fakeDevice();
+    const r = await rt.applyRegional(d.adb, "192.168.1.50:5555", {}, { pause: np });
+    expect(r.keyboard).toBe(true);
+    expect(d.st.ime).toBe("com.android.inputmethod.latin/.LatinIME");
+    const r2 = await rt.applyRegional(fakeDevice({ latin: false }).adb, "192.168.1.50:5555", {}, { pause: np });
+    expect(r2.ok).toBe(true);
+    expect(r2.keyboard).toBe(false);
   });
   it("отказывает без root, с чужими символами и если свойства не приняты", async () => {
     expect((await rt.applyRegional(fakeDevice({ root: false }).adb, "192.168.1.50:5555", {}, { pause: np })).ok).toBe(false);
