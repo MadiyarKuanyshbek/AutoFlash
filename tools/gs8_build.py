@@ -38,6 +38,23 @@ def sha256(path):
     return h.hexdigest()
 
 
+def extract_libs(add, work):
+    """Вынимает из APK библиотеки нужной архитектуры (по умолчанию arm64-v8a) в рабочую папку."""
+    import zipfile
+    abi = add["native"]
+    out = os.path.join(work, "libs_" + add["name"].replace(".apk", ""))
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    res = []
+    with zipfile.ZipFile(add["src"]) as z:
+        for i in z.infolist():
+            if i.filename.startswith("lib/%s/" % abi) and i.filename.endswith(".so"):
+                dst = os.path.join(out, os.path.basename(i.filename))
+                open(dst, "wb").write(z.read(i))
+                res.append(dst)
+    return res
+
+
 def find_image(stock_dir, key):
     for root, _, files in os.walk(stock_dir):
         for f in files:
@@ -66,6 +83,7 @@ def main():
         # 1) добавление файлов (debugfs)
         lines = []
         for add in rec.get("add", []):
+            libs = extract_libs(add, work) if add.get("native") else []
             d = "/" + add["dir"].strip("/")
             parent, leaf = d.rsplit("/", 1)
             lines += [
@@ -77,6 +95,17 @@ def main():
                 "ea_set -f %s %s security.selinux" % (cyg(sel), d),
                 "ea_set -f %s %s/%s security.selinux" % (cyg(sel), d, add["name"]),
             ]
+            if libs:
+                # как в штатной сборке Android: нативные библиотеки лежат рядом с приложением в lib/arm64
+                lines += ["cd " + d, "mkdir lib", "cd lib", "mkdir arm64", "cd arm64"]
+                for lf in libs:
+                    n = os.path.basename(lf)
+                    lines += ["write %s %s" % (cyg(lf), n), "sif %s mode 0100644" % n, "sif %s uid 0" % n, "sif %s gid 0" % n, "ea_set -f %s %s/lib/arm64/%s security.selinux" % (cyg(sel), d, n)]
+                for sub in ("", "/arm64"):
+                    lines += ["cd " + d + "/lib" + sub if sub else "cd " + d]
+                    leaf2 = "lib" if not sub else "arm64"
+                    pdir = d if not sub else d + "/lib"
+                    lines += ["cd " + pdir, "sif %s mode 040755" % leaf2, "sif %s uid 0" % leaf2, "sif %s gid 0" % leaf2, "ea_set -f %s %s/%s security.selinux" % (cyg(sel), pdir, leaf2)]
         if lines:
             cmd = os.path.join(work, "cmds.txt")
             open(cmd, "w", newline="\n").write("\n".join(lines) + "\n")

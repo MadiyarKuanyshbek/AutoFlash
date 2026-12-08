@@ -12,7 +12,7 @@ const np = async () => {};
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 /** Простая модель магнитолы: умеет ровно те команды, что использует roottools. */
-function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string; ab?: boolean; freeDataKb?: number; corrupt?: boolean; partSize?: number } = {}) {
+function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string; ab?: boolean; freeDataKb?: number; corrupt?: boolean; partSize?: number; roProps?: boolean } = {}) {
   const st = { root: false, canRoot: opts.root ?? true, files: {} as Record<string, string>, parts: {} as Record<string, string>, sizes: {} as Record<string, number>, log: [] as string[], activeSlot: opts.slot ?? "_a" };
   const props: Record<string, string> = {
     "ro.build.display.id": "full_ac8x_demo-userdebug 9 PI test-keys",
@@ -48,6 +48,12 @@ function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string;
     }
     if (cmd === "id") return out(st.root ? "uid=0(root) gid=0(root)\n" : "uid=2000(shell)\n");
     if (cmd === "su -c id") return out("su: not found\n", false);
+    if (cmd.startsWith("setprop ")) {
+      const [, k, v] = cmd.split(" ");
+      if (!opts.roProps) props[k] = v;
+      return out("");
+    }
+    if (cmd.startsWith("getprop ")) return out((props[cmd.slice(8)] ?? "") + "\n");
     if (cmd === "getprop") return out(Object.entries(props).map(([k, v]) => `[${k}]: [${v}]`).join("\n"));
     if (cmd.startsWith("df -k")) return out(`Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/x 2000000 1800000 200000 90% /system\n/dev/y 8000000 1000000 ${opts.freeDataKb ?? 7000000} 12% /data\n`);
     if (cmd.startsWith("ls /dev/block/by-name")) return out("boot_a\nboot_b\nsystem_a\nsystem_b\nvendor_a\nvendor_b\n");
@@ -205,5 +211,21 @@ describe("запись образа в неактивный слот", () => {
     expect((await rt.setActiveSlot(d.adb, "192.168.1.50:5555", 0, { pause: np })).ok).toBe(true);
     expect(d.st.activeSlot).toBe("_a");
     expect((await rt.setActiveSlot(d.adb, "192.168.1.50:5555", 5 as never, { pause: np })).ok).toBe(false);
+  });
+});
+
+describe("язык и время на работающей магнитоле", () => {
+  it("пишет ru-RU и Asia/Aqtobe (UTC+5) и читает обратно", async () => {
+    const d = fakeDevice();
+    const r = await rt.applyRegional(d.adb, "192.168.1.50:5555", {}, { pause: np });
+    expect(r.ok).toBe(true);
+    expect(r.got).toEqual({ locale: "ru-RU", timezone: "Asia/Aqtobe" });
+    expect(d.st.log.some((l: string) => l.includes("auto_time_zone 0"))).toBe(true);
+  });
+  it("отказывает без root, с чужими символами и если свойства не приняты", async () => {
+    expect((await rt.applyRegional(fakeDevice({ root: false }).adb, "192.168.1.50:5555", {}, { pause: np })).ok).toBe(false);
+    expect((await rt.applyRegional(fakeDevice().adb, "192.168.1.50:5555", { timezone: "Asia/X; rm -rf /" }, { pause: np })).ok).toBe(false);
+    expect((await rt.applyRegional(fakeDevice().adb, "192.168.1.50:5555", { locale: "ru_RU" }, { pause: np })).ok).toBe(false);
+    expect((await rt.applyRegional(fakeDevice({ roProps: true }).adb, "192.168.1.50:5555", {}, { pause: np })).ok).toBe(false);
   });
 });

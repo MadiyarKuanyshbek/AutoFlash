@@ -166,6 +166,8 @@ contextBridge.exposeInMainWorld("autoflash", {
     pickImage: () => ipcRenderer.invoke("adb:pick-image"),
     flashSlot: (opts) => ipcRenderer.invoke("adb:flash-slot", opts),
     setSlot: (opts) => ipcRenderer.invoke("adb:set-slot", opts),
+    applyRegional: (opts) => ipcRenderer.invoke("adb:apply-regional", opts),
+    screenshot: (opts) => ipcRenderer.invoke("adb:screenshot", opts),
     pushFirmware: (opts) => ipcRenderer.invoke("adb:push-firmware", opts),
     setApkForTest: (file) => ipcRenderer.invoke("adb:set-apk-for-test", file),
   },

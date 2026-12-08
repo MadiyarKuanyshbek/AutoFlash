@@ -60,6 +60,18 @@ export function RootPanel({ serial }: { serial: string }) {
       } else setMsg({ ok: false, text: r.error ?? "Не удалось записать" });
     });
 
+  const regional = () =>
+    run("regional", async () => {
+      const r = await bridge.adb.applyRegional({ serial });
+      setMsg({ ok: r.ok, text: r.ok ? `Язык ${r.got?.locale}, часовой пояс ${r.got?.timezone}. ${r.note ?? ""}` : (r.error ?? "Не удалось") });
+    });
+
+  const shot = (label: string) =>
+    run("shot", async () => {
+      const r = await bridge.adb.screenshot({ serial, label });
+      setMsg({ ok: r.ok, text: r.ok ? `Снимок сохранён (${r.width}×${r.height}): ${r.file}` : (r.error ?? "Не удалось") });
+    });
+
   const switchSlot = (slot: string) =>
     run("slot", async () => {
       const r = await bridge.adb.setSlot({ serial, index: slot === "_b" ? 1 : 0 });
@@ -84,6 +96,8 @@ export function RootPanel({ serial }: { serial: string }) {
         </View>
       ) : null}
       <Button title={busy === "remount" ? "Включаю…" : "Разрешить запись в систему (remount)"} kind="ghost" disabled={!!busy} onPress={() => void remount()} />
+      <Button title={busy === "shot" ? "Снимаю…" : "Снимок экрана магнитолы (для «было / стало»)"} kind="ghost" disabled={!!busy} onPress={() => void shot("снимок")} />
+      <Button title={busy === "regional" ? "Применяю…" : "Русский язык и время Казахстана (UTC+5) на магнитоле"} kind="ghost" disabled={!!busy || !probe?.root} onPress={() => void regional()} />
       <Button title="Записать образ system в неактивный слот…" kind="ghost" disabled={!!busy || !probe?.canFlashSlot} onPress={() => void pickAndFlash()} />
       {!probe?.canFlashSlot ? <Muted>Запись образа станет доступна после проверки, если есть root и слоты A/B.</Muted> : null}
       {armed && image ? (

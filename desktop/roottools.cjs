@@ -208,4 +208,25 @@ async function setActiveSlot(adb, serial, index, opts = {}) {
   return { ok: true, requested: index, current: String(cur.out).trim(), note: "Слот переключён: перезагрузите магнитолу. Если новая система не стартует, магнитола вернётся на прежний слот сама; вручную: переключить обратно." };
 }
 
-module.exports = { parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };
+
+/**
+ * Язык и часовой пояс на уже работающей магнитоле. Нужны, потому что значения «по умолчанию» из прошивки
+ * не заменяют то, что уже сохранено в данных машины. Требует root. После этого нужна перезагрузка магнитолы.
+ * В Android 9 в прошивке GS8 II таблица часовых поясов 2018 года: Asia/Almaty там UTC+6, а в Казахстане с 2024 года UTC+5,
+ * поэтому по умолчанию берём Asia/Aqtobe (UTC+5 без перевода часов).
+ */
+async function applyRegional(adb, serial, { locale = "ru-RU", timezone = "Asia/Aqtobe" } = {}, opts = {}) {
+  if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  if (!/^[a-z]{2,3}-[A-Z]{2}$/.test(locale)) return { ok: false, error: "Некорректный язык" };
+  if (!/^[A-Za-z]+\/[A-Za-z_]+$/.test(timezone)) return { ok: false, error: "Некорректный часовой пояс" };
+  const rt = await ensureRoot(adb, serial, opts);
+  if (!rt.root) return { ok: false, error: rt.note || "Нет root: язык и время можно сменить в настройках магнитолы вручную" };
+  const [lang, country] = locale.split("-");
+  for (const c of [`setprop persist.sys.locale ${locale}`, `setprop persist.sys.language ${lang}`, `setprop persist.sys.country ${country}`, `setprop persist.sys.timezone ${timezone}`, "settings put global auto_time_zone 0"]) await adb(sh(serial, c), 15000);
+  const read = async (k) => String((await adb(sh(serial, `getprop ${k}`), 15000)).out).trim();
+  const got = { locale: await read("persist.sys.locale"), timezone: await read("persist.sys.timezone") };
+  if (got.locale !== locale || got.timezone !== timezone) return { ok: false, error: "Магнитола не приняла значения (свойства только для чтения?)", got };
+  return { ok: true, got, note: "Значения записаны. Перезагрузите магнитолу, чтобы язык и время применились везде." };
+}
+
+module.exports = { applyRegional, parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };

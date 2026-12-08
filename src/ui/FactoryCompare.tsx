@@ -25,6 +25,9 @@ const BACKGROUNDS: Record<string, number> = {
   sand: require("../../assets/gs8/bg_sand.jpg"),
   mud: require("../../assets/gs8/bg_mud.jpg"),
 };
+const OURS_IMAGES: Record<string, { before: number; after: number }> = {
+  v3: { before: require("../../assets/gs8/v3_before.png"), after: require("../../assets/gs8/v3_after.png") },
+};
 const CAR_IMAGE: number = require("../../assets/gs8/car.png");
 
 export type PickerItem = { id: string; title: string; subtitle: string; tag: string; tone: "muted" | "good" | "warn" };
@@ -86,6 +89,16 @@ export function FactoryCompare({ car, side, optionId }: { car: CompareCar; side:
             <H2>{opt.title}</H2>
             <Fact label="Основа" value={base.title} />
             {opt.folder ? <Fact label="Где лежит" value={opt.folder} /> : null}
+            {OURS_IMAGES[opt.id] ? (
+              <View style={{ gap: 8 }}>
+                <H2>Было и стало</H2>
+                <Muted>Строки настоящие, из ресурсов прошивки. Раскладка схематична: это не снимок экрана машины.</Muted>
+                <Muted>Было (сток)</Muted>
+                <Image source={OURS_IMAGES[opt.id].before} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} resizeMode="contain" />
+                <Muted>Стало (v3, жёлтым выделено изменённое)</Muted>
+                <Image source={OURS_IMAGES[opt.id].after} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} resizeMode="contain" />
+              </View>
+            ) : null}
             <H2>Что изменено</H2>
             {(opt.changes ?? []).map((c) => (
               <Body key={c}>• {c}</Body>

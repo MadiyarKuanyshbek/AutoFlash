@@ -748,19 +748,8 @@ ipcMain.handle("adb:restore-apps", async (_e, { serial, vin }) => {
 // Получить права root на магнитоле: у отладочных сборок (userdebug) достаточно «adb root»; у серийных — только su, если он есть.
 ipcMain.handle("adb:root", async (_e, { serial }) => {
   if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const isRoot = async () => /uid=0/.test((await runAdb(["-s", serial, "shell", "id"], 15000)).out);
-  if (await isRoot()) return { ok: true, root: true, via: "уже root" };
-  const rr = await runAdb(["-s", serial, "root"], 20000);
-  if (!/cannot run as root|not permitted|unauthorized/i.test(rr.out)) {
-    await wait(2500);
-    if (String(serial).includes(":")) await runAdb(["connect", serial], 15000);
-    await wait(1500);
-    if (await isRoot()) return { ok: true, root: true, via: "adb root (отладочная сборка)" };
-  }
-  const su = await runAdb(["-s", serial, "shell", "su", "-c", "id"], 15000);
-  if (/uid=0/.test(su.out)) return { ok: true, root: true, via: "su" };
-  return { ok: true, root: false, via: null, note: "Серийная сборка без root: «adb root» запрещён, su нет. Права root через AutoFlash не получить; нужен загрузчик или сервисный режим производителя." };
+  const r = await rootTools.ensureRoot(runAdb, serial);
+  return r.root ? { ok: true, root: true, via: r.via } : { ok: true, root: false, via: null, note: "Серийная сборка без root: «adb root» запрещён, su нет. Права root через AutoFlash не получить; нужен загрузчик или сервисный режим производителя." };
 });
 
 // Передать выбранный файл обновления на магнитолу по ADB (Wi-Fi или USB) и сверить контрольную сумму на самой магнитоле.
@@ -807,6 +796,21 @@ ipcMain.handle("adb:system-push", async (_e, { serial, remote }) => {
 ipcMain.handle("adb:flash-slot", async (_e, { serial, base, confirm }) => {
   if (!pickedImage || !fs.existsSync(pickedImage)) return { ok: false, error: "Сначала выберите файл образа" };
   return rootTools.flashInactiveSlot(runAdb, serial, { image: pickedImage, base: String(base || "system"), confirm: confirm === true });
+});
+ipcMain.handle("adb:apply-regional", async (_e, { serial, locale, timezone }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.applyRegional(runAdb, serial, { locale: locale || undefined, timezone: timezone || undefined }) : { ok: false, error: "Некорректное устройство" }));
+// Снимок экрана магнитолы (настоящий кадр): нужен, чтобы показывать клиенту «было / стало» без догадок.
+ipcMain.handle("adb:screenshot", async (_e, { serial, label }) => {
+  if (!rootTools.SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const buf = await new Promise((resolve) => {
+    execFile(adbPath(), ["-s", serial, "exec-out", "screencap", "-p"], { timeout: 30000, windowsHide: true, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout));
+  });
+  if (!buf || buf.length < 1000 || buf.readUInt32BE(0) !== 0x89504e47) return { ok: false, error: "Магнитола не отдала снимок экрана" };
+  const dir = path.join(app.getPath("documents"), "AutoFlash", "5 Копии данных приложения", "Снимки экрана магнитолы");
+  fs.mkdirSync(dir, { recursive: true });
+  const safe = String(label || "снимок").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 40) || "снимок";
+  const file = path.join(dir, `${new Date().toISOString().replace(/[:.]/g, "-")}_${safe}.png`);
+  fs.writeFileSync(file, buf);
+  return { ok: true, file, size: buf.length, width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 });
 ipcMain.handle("adb:set-slot", async (_e, { serial, index }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.setActiveSlot(runAdb, serial, index) : { ok: false, error: "Некорректное устройство" }));
 ipcMain.handle("adb:pick-image", async () => {

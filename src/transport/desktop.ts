@@ -210,6 +210,8 @@ export type DesktopBridge = {
     pickImage(): Promise<{ path: string; size: number } | null>;
     flashSlot(opts: { serial: string; base?: string; confirm: boolean }): Promise<{ ok: boolean; error?: string; written?: string; bytes?: number; sha256?: string; currentSlot?: string; nextSlot?: string; note?: string }>;
     setSlot(opts: { serial: string; index: 0 | 1 }): Promise<{ ok: boolean; error?: string; current?: string; note?: string }>;
+    applyRegional(opts: { serial: string; locale?: string; timezone?: string }): Promise<{ ok: boolean; error?: string; got?: { locale: string; timezone: string }; note?: string }>;
+    screenshot(opts: { serial: string; label?: string }): Promise<{ ok: boolean; error?: string; file?: string; size?: number; width?: number; height?: number }>;
     pushFirmware(opts: { serial: string }): Promise<{ ok: boolean; error?: string; dest?: string; size?: number; sha256?: string; verifiedOnDevice?: boolean }>;
     snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;
   };

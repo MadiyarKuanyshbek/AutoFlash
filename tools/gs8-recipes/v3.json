@@ -1,7 +1,7 @@
 {
-  "name": "v2 Русский язык, время Алматы, RuStore",
+  "name": "v3 Русский язык, время Казахстана, RuStore, YouTube (NewPipe)",
   "stock_dir": "C:/Users/madia/Documents/AutoFlash/12 Сток (не менять)/GAC GS8 II",
-  "out_dir": "C:/Users/madia/Documents/AutoFlash/13 Изменённые (наши)/GAC GS8 II/v2 Русский язык, время Алматы, RuStore",
+  "out_dir": "C:/Users/madia/Documents/AutoFlash/13 Изменённые (наши)/GAC GS8 II/v3 Русский язык, время Казахстана, RuStore, NewPipe",
   "work_dir": "C:/AF/work",
   "images": [
     "system_a",
@@ -21,7 +21,7 @@
     {
       "path": "system/build.prop",
       "old": "persist.sys.timezone=Asia/Riyadh",
-      "new": "persist.sys.timezone=Asia/Almaty"
+      "new": "persist.sys.timezone=Asia/Aqtobe"
     }
   ],
   "add": [
@@ -29,7 +29,15 @@
       "src": "C:/AF/work/RuStore.apk",
       "sha256": "5a972c53031a4e7c3cca1095cf70eed53df9c83c414492020d59cabc227812fa",
       "dir": "system/app/RuStore",
-      "name": "RuStore.apk"
+      "name": "RuStore.apk",
+      "native": "arm64-v8a"
+    },
+    {
+      "src": "C:/AF/dl/NewPipe.apk",
+      "sha256": "0ab2b9b5103bd3173cb4540f9a2fe660d93a44ac17254e7d13b26d1d8f012192",
+      "dir": "system/app/NewPipe",
+      "name": "NewPipe.apk",
+      "native": "arm64-v8a"
     }
   ]
 }
