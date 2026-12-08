@@ -1,0 +1,129 @@
+{
+  "name": "v4 Русский язык (исправленный перевод), время Казахстана, RuStore, NewPipe",
+  "stock_dir": "C:/Users/madia/Documents/AutoFlash/12 Сток (не менять)/GAC GS8 II",
+  "out_dir": "C:/Users/madia/Documents/AutoFlash/13 Изменённые (наши)/GAC GS8 II/v4 Русский язык, время Казахстана, RuStore, NewPipe",
+  "work_dir": "C:/AF/work",
+  "images": [
+    "system_a",
+    "system_b"
+  ],
+  "patch": [
+    {
+      "path": "system/build.prop",
+      "old": "ro.product.locale=en-US",
+      "new": "ro.product.locale=ru-RU"
+    },
+    {
+      "path": "system/build.prop",
+      "old": "ro.product.locale=zh-CN",
+      "new": "ro.product.locale=ru-RU"
+    },
+    {
+      "path": "system/build.prop",
+      "old": "persist.sys.timezone=Asia/Riyadh",
+      "new": "persist.sys.timezone=Asia/Aqtobe"
+    }
+  ],
+  "add": [
+    {
+      "src": "C:/AF/work/RuStore.apk",
+      "sha256": "5a972c53031a4e7c3cca1095cf70eed53df9c83c414492020d59cabc227812fa",
+      "dir": "system/app/RuStore",
+      "name": "RuStore.apk",
+      "native": "arm64-v8a"
+    },
+    {
+      "src": "C:/AF/dl/NewPipe.apk",
+      "sha256": "0ab2b9b5103bd3173cb4540f9a2fe660d93a44ac17254e7d13b26d1d8f012192",
+      "dir": "system/app/NewPipe",
+      "name": "NewPipe.apk",
+      "native": "arm64-v8a"
+    }
+  ],
+  "replace": {
+    "system_a": [
+      {
+        "src": "C:/AF/work/rufix_system_a/ZHLauncher.apk",
+        "sha256": "bf92e4a152323d406f53b036b341806c2c4ea784fcc7aa6371862980dc7a57c7",
+        "path": "system/priv-app/ZHLauncher/ZHLauncher.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/ZHSettings.apk",
+        "sha256": "41ca1f8ff5fa7569a56e66acf680434fafa8a601cd68f4d93fc8cbc27e6926bd",
+        "path": "system/priv-app/ZHSettings/ZHSettings.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/DriveControl.apk",
+        "sha256": "c46dce540397537d905f9bf7d1d5d4be382732c5c1e3bcbf8ffca23d517fa9a1",
+        "path": "system/priv-app/DriveControl/DriveControl.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/PersonalCenter.apk",
+        "sha256": "17b56debd3087ad476e3c0137afb456db2d8bbc4f6c09048a15f6e76dbfd2376",
+        "path": "system/priv-app/PersonalCenter/PersonalCenter.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/ZHMusic.apk",
+        "sha256": "8b7721b35502e0ab792f8ddcab3d8f2e71020bb9c3acf98e497f0a3825435fd9",
+        "path": "system/priv-app/ZHMusic/ZHMusic.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/ZHVideo.apk",
+        "sha256": "7b7e2e5bc03a168e0c6ed3f2ba980d1a18a5dc9c7557a3dbb3ba583bbc563bed",
+        "path": "system/priv-app/ZHVideo/ZHVideo.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/ZHUserManual.apk",
+        "sha256": "e840ea7610a821d1e300d5b354ffa18370909c7fa3eb26ac894a5f7586f432f9",
+        "path": "system/priv-app/ZHUserManual/ZHUserManual.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_a/ZHLogic.apk",
+        "sha256": "ccbef8e3d298af5255b63b00a0a7755de8f29e1c1eabd35bd84d1bc0ad51e2aa",
+        "path": "system/priv-app/ZHLogic/ZHLogic.apk"
+      }
+    ],
+    "system_b": [
+      {
+        "src": "C:/AF/work/rufix_system_b/ZHLauncher.apk",
+        "sha256": "528198f5cb965a1dd760e3299d256f61dd13f24eaa073502183cead680403888",
+        "path": "system/priv-app/ZHLauncher/ZHLauncher.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/ZHSettings.apk",
+        "sha256": "409afe259746a379a4a5f884a61d6cdf7c49f9d8d9f1335f42d092e2f9380417",
+        "path": "system/priv-app/ZHSettings/ZHSettings.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/DriveControl.apk",
+        "sha256": "c46dce540397537d905f9bf7d1d5d4be382732c5c1e3bcbf8ffca23d517fa9a1",
+        "path": "system/priv-app/DriveControl/DriveControl.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/PersonalCenter.apk",
+        "sha256": "0938b1a206d1d1e2c45f001a7798140aea61705a7533068d9e5c9628f4ba4afd",
+        "path": "system/priv-app/PersonalCenter/PersonalCenter.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/ZHMusic.apk",
+        "sha256": "dad73151e330e6dca7cddfc29dbfba426dd05d8fdad09ded2d1d7a56069c53bf",
+        "path": "system/priv-app/ZHMusic/ZHMusic.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/ZHVideo.apk",
+        "sha256": "7b7e2e5bc03a168e0c6ed3f2ba980d1a18a5dc9c7557a3dbb3ba583bbc563bed",
+        "path": "system/priv-app/ZHVideo/ZHVideo.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/ZHUserManual.apk",
+        "sha256": "869e8c51fa614f280be0585c085fe5f4f265726946e31c760e94b8404e168ef8",
+        "path": "system/priv-app/ZHUserManual/ZHUserManual.apk"
+      },
+      {
+        "src": "C:/AF/work/rufix_system_b/ZHLogic.apk",
+        "sha256": "0f580e42c35a662f29b96040cb1eb14badc21004020995c50ceda7ccc2051436",
+        "path": "system/priv-app/ZHLogic/ZHLogic.apk"
+      }
+    ]
+  }
+}

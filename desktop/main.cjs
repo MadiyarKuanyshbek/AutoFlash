@@ -797,6 +797,22 @@ ipcMain.handle("adb:flash-slot", async (_e, { serial, base, confirm }) => {
   if (!pickedImage || !fs.existsSync(pickedImage)) return { ok: false, error: "Сначала выберите файл образа" };
   return rootTools.flashInactiveSlot(runAdb, serial, { image: pickedImage, base: String(base || "system"), confirm: confirm === true });
 });
+// Навигация для Казахстана (OsmAnd + офлайн-карта) из папки «2 Приложения для магнитолы».
+const navKz = require("./navkz.cjs");
+function navKzDir() {
+  try {
+    const root = appsDir();
+    const d = fs.readdirSync(root, { withFileTypes: true }).find((x) => x.isDirectory() && x.name.startsWith("Навигация Казахстан"));
+    return d ? path.join(root, d.name) : null;
+  } catch {
+    return null;
+  }
+}
+ipcMain.handle("nav:status", () => {
+  const p = navKz.readPackage(navKzDir());
+  return p.ok ? { ok: true, apk: p.apk, map: p.map, apkSize: p.apkSize, mapSize: p.mapSize } : { ok: false, error: p.error };
+});
+ipcMain.handle("nav:install", async (_e, { serial }) => (navKz.installNavKz ? navKz.installNavKz(runAdb, String(serial), { dir: navKzDir() }) : { ok: false, error: "Модуль недоступен" }));
 ipcMain.handle("adb:apply-regional", async (_e, { serial, locale, timezone }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.applyRegional(runAdb, serial, { locale: locale || undefined, timezone: timezone || undefined }) : { ok: false, error: "Некорректное устройство" }));
 // Снимок экрана магнитолы (настоящий кадр): нужен, чтобы показывать клиенту «было / стало» без догадок.
 ipcMain.handle("adb:screenshot", async (_e, { serial, label }) => {

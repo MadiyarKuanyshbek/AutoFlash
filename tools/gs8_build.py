@@ -106,6 +106,15 @@ def main():
                     leaf2 = "lib" if not sub else "arm64"
                     pdir = d if not sub else d + "/lib"
                     lines += ["cd " + pdir, "sif %s mode 040755" % leaf2, "sif %s uid 0" % leaf2, "sif %s gid 0" % leaf2, "ea_set -f %s %s/%s security.selinux" % (cyg(sel), pdir, leaf2)]
+        # замена существующих файлов (например, исправленных APK): удалить, записать заново, вернуть права и метку SELinux
+        reps = rec.get("replace", [])
+        reps = reps.get(key, []) if isinstance(reps, dict) else reps
+        for rep in reps:
+            if rep.get("sha256") and sha256(rep["src"]) != rep["sha256"]:
+                sys.exit("Хеш файла %s не совпал с рецептом" % rep["src"])
+            full = "/" + rep["path"].strip("/")
+            dr, leaf = full.rsplit("/", 1)
+            lines += ["rm " + full, "cd " + dr, "write %s %s" % (cyg(rep["src"]), leaf), "sif %s mode 0100644" % leaf, "sif %s uid 0" % leaf, "sif %s gid 0" % leaf, "ea_set -f %s %s security.selinux" % (cyg(sel), full)]
         if lines:
             cmd = os.path.join(work, "cmds.txt")
             open(cmd, "w", newline="\n").write("\n".join(lines) + "\n")
@@ -127,6 +136,7 @@ def main():
         report["images"][key] = {"file": os.path.basename(dst), "stock_sha256": stock_hash, "sha256": sha256(dst), "e2fsck": summary.strip()}
         print(key, "готов:", summary.strip())
     report["patch"] = rec.get("patch", [])
+    report["replace"] = {k2: [{k: v for k, v in a.items() if k != "src"} for a in lst] for k2, lst in rec.get("replace", {}).items()} if isinstance(rec.get("replace"), dict) else rec.get("replace", [])
     report["add"] = [{k: v for k, v in a.items() if k != "src"} for a in rec.get("add", [])]
     json.dump(report, open(os.path.join(rec["out_dir"], "ИЗМЕНЕНИЯ.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     with open(os.path.join(rec["out_dir"], "SHA256SUMS.txt"), "w", encoding="utf-8") as f:

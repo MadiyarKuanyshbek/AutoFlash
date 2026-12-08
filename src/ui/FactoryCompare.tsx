@@ -25,8 +25,13 @@ const BACKGROUNDS: Record<string, number> = {
   sand: require("../../assets/gs8/bg_sand.jpg"),
   mud: require("../../assets/gs8/bg_mud.jpg"),
 };
-const OURS_IMAGES: Record<string, { before: number; after: number }> = {
-  v3: { before: require("../../assets/gs8/v3_before.png"), after: require("../../assets/gs8/v3_after.png") },
+const OURS_IMAGES: Record<string, { title: string; src: number }[]> = {
+  v4: [
+    { title: "Общий вид: сток слева, v4 справа", src: require("../../assets/gs8/v4_overview.png") },
+    { title: "Надписи главного экрана", src: require("../../assets/gs8/v4_launcher.png") },
+    { title: "Настройки Wi‑Fi: китайский текст стал русским", src: require("../../assets/gs8/v4_wifi.png") },
+    { title: "Приложения и карта", src: require("../../assets/gs8/v4_apps.png") },
+  ],
 };
 const CAR_IMAGE: number = require("../../assets/gs8/car.png");
 
@@ -92,11 +97,13 @@ export function FactoryCompare({ car, side, optionId }: { car: CompareCar; side:
             {OURS_IMAGES[opt.id] ? (
               <View style={{ gap: 8 }}>
                 <H2>Было и стало</H2>
-                <Muted>Строки настоящие, из ресурсов прошивки. Раскладка схематична: это не снимок экрана машины.</Muted>
-                <Muted>Было (сток)</Muted>
-                <Image source={OURS_IMAGES[opt.id].before} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} resizeMode="contain" />
-                <Muted>Стало (v3, жёлтым выделено изменённое)</Muted>
-                <Image source={OURS_IMAGES[opt.id].after} style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: 12 }} resizeMode="contain" />
+                <Muted>Тексты настоящие, из ресурсов прошивки. Раскладка схематична: это не снимок экрана машины.</Muted>
+                {OURS_IMAGES[opt.id].map((im) => (
+                  <View key={im.title} style={{ gap: 6 }}>
+                    <Muted>{im.title}</Muted>
+                    <Image source={im.src} style={{ width: "100%", aspectRatio: 1.9, borderRadius: 12 }} resizeMode="contain" />
+                  </View>
+                ))}
               </View>
             ) : null}
             <H2>Что изменено</H2>

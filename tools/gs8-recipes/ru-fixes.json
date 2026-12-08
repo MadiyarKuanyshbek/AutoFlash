@@ -1,0 +1,19 @@
+{
+  "ZHLauncher": {"app_name":"Главный экран","complete":"Готово","december":"\u00a0Декабрь","eta":"Время прибытия","go_home_title":"Поездка домой","go_work_title":"Поездка на работу","july":"\u00a0Июль","more":"Подробнее","no_call_logs":"Нет вызовов","parking_lot":"Парковка","source_list":"Список источников"},
+  "ZHSettings": {
+    "add_new_device":"Добавить новое устройство","apple_carplay":"Устройство Apple CarPlay","hicar":"Устройство HUAWEI HiCar",
+    "wifi_ap_security":"Защита точки доступа","wifi_disabled_generic":"Не включено","wifi_disabled_network_failure":"Отключено (плохое подключение к интернету)",
+    "wifi_disabled_password_failure":"Ошибка аутентификации","wifi_disabled_password_failure_1":"Не удалось подключиться: неверный пароль","wifi_forget":"Забыть",
+    "wifi_ip_address":"IP-адрес","wifi_not_in_range":"Вне зоны действия","wifi_security":"Защита","wifi_security_wapi_certificate":"Сертификат WAPI",
+    "wifi_signal":"Уровень сигнала","wifi_signal_excellent":"Сильный","wifi_signal_fair":"Средний","wifi_signal_good":"Хороший","wifi_signal_poor":"Слабый",
+    "wifi_speed":"Скорость соединения","wifi_status":"Состояние","wifi_status_authenticating":"Аутентификация…","wifi_status_blocked":"Заблокировано",
+    "wifi_status_disconnected":"Отключено","wifi_status_disconnecting":"Отключение…","wifi_status_ip_address":"Получение IP-адреса…","wifi_status_scanning":"Поиск сетей…",
+    "wifi_status_suspended":"Приостановлено","wifi_status_temporarily":"Временно отключено (плохая сеть)","wifi_status_unsuccessful":"Не удалось"
+  },
+  "DriveControl": {"app_name":"Режимы вождения"},
+  "PersonalCenter": {"face_id_entered":"Face ID записан","face_id_not_entered":"Face ID не записан"},
+  "ZHMusic": {"app_name":"Музыка"},
+  "ZHVideo": {"app_name":"Фото и видео","brvah_load_end":"Больше нет данных","brvah_load_failed":"Не удалось загрузить. Нажмите, чтобы повторить","brvah_loading":"Загрузка…"},
+  "ZHUserManual": {"app_name":"Руководство"},
+  "ZHLogic": {"bev_car_batter_low_remind":"Выключите систему для экономии заряда аккумулятора: заглушите двигатель или запустите автомобиль","fuel_car_batter_low_remind":"Выключите систему для экономии заряда аккумулятора: заглушите двигатель или запустите автомобиль","transport_mode_remind":"Автомобиль в транспортном режиме. Обратитесь к дилеру"}
+}

@@ -229,3 +229,72 @@ describe("язык и время на работающей магнитоле", 
     expect((await rt.applyRegional(fakeDevice({ roProps: true }).adb, "192.168.1.50:5555", {}, { pause: np })).ok).toBe(false);
   });
 });
+
+describe("навигация Казахстан (OsmAnd + карта)", () => {
+  const nk = require("../desktop/navkz.cjs");
+  function pkgDir(sums = true, badHash = false) {
+    const d = mkdtempSync(join(tmpdir(), "nk-"));
+    writeFileSync(join(d, "OsmAnd.apk"), "apk-bytes");
+    writeFileSync(join(d, "Kazakhstan_asia_2.obf"), "map-bytes-0123456789");
+    if (sums) writeFileSync(join(d, "SHA256SUMS.txt"), `${badHash ? "0".repeat(64) : sha(Buffer.from("apk-bytes"))} *OsmAnd.apk\n${sha(Buffer.from("map-bytes-0123456789"))} *Kazakhstan_asia_2.obf\n`);
+    return d;
+  }
+  function navDevice(opts: { sizeWrong?: boolean; installFail?: boolean; freeKb?: number } = {}) {
+    const files: Record<string, string> = {};
+    const log: string[] = [];
+    const adb = async (args: string[]) => {
+      const cmd = args.includes("shell") ? args[args.indexOf("shell") + 1] : args.slice(2).join(" ");
+      log.push(cmd);
+      const out = (s: string, ok = true) => ({ ok, out: s });
+      if (args[2] === "install") return out(opts.installFail ? "Failure [INSTALL_FAILED_OLDER_SDK]" : "Success\n");
+      if (args[2] === "push") {
+        const data = require("node:fs").readFileSync(args[3]);
+        files[args[4]] = opts.sizeWrong ? "x" : data.toString();
+        return out("1 file pushed, 0 skipped.");
+      }
+      if (cmd.startsWith("df -k")) return out(`Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/fuse 100 1 ${opts.freeKb ?? 9000000} 1% /sdcard\n`);
+      if (cmd.startsWith("stat -c %s ")) {
+        const f = files[cmd.slice(11).trim()];
+        return out(f === undefined ? "No such file\n" : String(Buffer.byteLength(f)) + "\n");
+      }
+      if (cmd.startsWith("sha256sum ")) {
+        const p = cmd.slice(10).trim();
+        return out(files[p] !== undefined ? `${sha(Buffer.from(files[p]))}  ${p}\n` : "No such file\n");
+      }
+      if (cmd.startsWith("mv ")) {
+        const [, a, b] = cmd.split(" ");
+        files[b] = files[a];
+        delete files[a];
+        return out("");
+      }
+      return out("");
+    };
+    return { adb, files, log };
+  }
+  it("ставит приложение и карту, сверяет размер и хеш на магнитоле", async () => {
+    const d = navDevice();
+    const r = await nk.installNavKz(d.adb, "192.168.1.50:5555", { dir: pkgDir() });
+    expect(r.ok).toBe(true);
+    expect(r.verifiedOnDevice).toBe(true);
+    expect(Object.keys(d.files)).toEqual(["/sdcard/Android/data/net.osmand.plus/files/Kazakhstan_asia_2.obf"]);
+  });
+  it("не ставит без SHA256SUMS и при испорченном файле", async () => {
+    const d = navDevice();
+    expect((await nk.installNavKz(d.adb, "192.168.1.50:5555", { dir: pkgDir(false) })).ok).toBe(false);
+    expect((await nk.installNavKz(d.adb, "192.168.1.50:5555", { dir: pkgDir(true, true) })).ok).toBe(false);
+    expect(d.log.some((l: string) => l.startsWith("install"))).toBe(false);
+  });
+  it("останавливается при нехватке места, ошибке установки и неверном размере карты", async () => {
+    expect((await nk.installNavKz(navDevice({ freeKb: 100 }).adb, "192.168.1.50:5555", { dir: pkgDir() })).ok).toBe(false);
+    expect((await nk.installNavKz(navDevice({ installFail: true }).adb, "192.168.1.50:5555", { dir: pkgDir() })).ok).toBe(false);
+    const bad = navDevice({ sizeWrong: true });
+    const r = await nk.installNavKz(bad.adb, "192.168.1.50:5555", { dir: pkgDir() });
+    expect(r.ok).toBe(false);
+    expect(r.appInstalled).toBe(true);
+    expect(Object.keys(bad.files).some((k) => k.includes("/files/"))).toBe(false);
+  });
+  it("плохой адрес и пустая папка", async () => {
+    expect((await nk.installNavKz(navDevice().adb, "x; rm", { dir: pkgDir() })).ok).toBe(false);
+    expect((await nk.installNavKz(navDevice().adb, "192.168.1.50:5555", { dir: null })).ok).toBe(false);
+  });
+});

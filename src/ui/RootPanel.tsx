@@ -72,6 +72,17 @@ export function RootPanel({ serial }: { serial: string }) {
       setMsg({ ok: r.ok, text: r.ok ? `Снимок сохранён (${r.width}×${r.height}): ${r.file}` : (r.error ?? "Не удалось") });
     });
 
+  const nav = () =>
+    run("nav", async () => {
+      const st = await bridge.adb.navStatus();
+      if (!st.ok) {
+        setMsg({ ok: false, text: st.error ?? "Пакет навигации не найден" });
+        return;
+      }
+      const r = await bridge.adb.navInstall({ serial });
+      setMsg({ ok: r.ok, text: r.ok ? `${r.note ?? ""} Карта ${r.map} (${((r.mapBytes ?? 0) / 1048576).toFixed(0)} МБ)${r.verifiedOnDevice ? ", сверена на магнитоле" : ""}.` : (r.error ?? "Не удалось") + (r.appInstalled ? " OsmAnd уже установлен." : "") });
+    });
+
   const switchSlot = (slot: string) =>
     run("slot", async () => {
       const r = await bridge.adb.setSlot({ serial, index: slot === "_b" ? 1 : 0 });
@@ -97,6 +108,7 @@ export function RootPanel({ serial }: { serial: string }) {
       ) : null}
       <Button title={busy === "remount" ? "Включаю…" : "Разрешить запись в систему (remount)"} kind="ghost" disabled={!!busy} onPress={() => void remount()} />
       <Button title={busy === "shot" ? "Снимаю…" : "Снимок экрана магнитолы (для «было / стало»)"} kind="ghost" disabled={!!busy} onPress={() => void shot("снимок")} />
+      <Button title={busy === "nav" ? "Устанавливаю навигацию (несколько минут)…" : "Навигация Казахстан: OsmAnd + офлайн-карта"} kind="ghost" disabled={!!busy} onPress={() => void nav()} />
       <Button title={busy === "regional" ? "Применяю…" : "Русский язык и время Казахстана (UTC+5) на магнитоле"} kind="ghost" disabled={!!busy || !probe?.root} onPress={() => void regional()} />
       <Button title="Записать образ system в неактивный слот…" kind="ghost" disabled={!!busy || !probe?.canFlashSlot} onPress={() => void pickAndFlash()} />
       {!probe?.canFlashSlot ? <Muted>Запись образа станет доступна после проверки, если есть root и слоты A/B.</Muted> : null}
