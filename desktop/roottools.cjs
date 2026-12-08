@@ -238,4 +238,48 @@ async function applyRegional(adb, serial, { locale = "ru-RU", timezone = "Asia/A
   return { ok: true, got, keyboard, note: "Значения записаны." + (keyboard ? " Выбрана стандартная клавиатура (есть русская раскладка)." : " Клавиатуру не меняли: если нет русской раскладки, выберите её в настройках.") + " Перезагрузите магнитолу, чтобы язык и время применились везде." };
 }
 
-module.exports = { applyRegional, parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };
+/** Снимает образ раздела с работающей магнитолы на компьютер (резервная копия и основа для своей сборки). Читает, ничего не пишет в разделы.
+ * name: "system", "boot", "vendor"… (для A/B берётся активный слот). Образ копируется через /data/local/tmp и сверяется по sha256 на обеих сторонах. */
+async function dumpPartition(adb, serial, { name, outDir, onStep = () => {}, pause } = {}) {
+  if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  if (!/^[a-z0-9_]{2,24}$/.test(String(name || ""))) return { ok: false, error: "Некорректное имя раздела" };
+  if (!outDir) return { ok: false, error: "Не указана папка для образа" };
+  const info = await probe(adb, serial, pause ? { pause } : {});
+  if (!info.ok) return info;
+  if (!info.root) return { ok: false, error: "Для снятия образа нужен root на магнитоле", info };
+  const part = info.partitions.includes(name) ? name : info.partitions.includes(name + info.slot) ? name + info.slot : null;
+  if (!part) return { ok: false, error: `На магнитоле нет раздела ${name}${info.slot}`, info };
+  const src = `/dev/block/by-name/${part}`;
+  const size = Number(String((await adb(sh(serial, `blockdev --getsize64 ${src}`), 15000)).out).trim());
+  if (!size) return { ok: false, error: "Не удалось узнать размер раздела", info };
+  if (info.freeDataMb !== null && info.freeDataMb * 1048576 < size + 200 * 1048576) return { ok: false, error: `В /data мало места (${info.freeDataMb} МБ) для копии ${(size / 1048576).toFixed(0)} МБ`, info };
+  const tmp = `/data/local/tmp/af_dump_${part}.img`;
+  onStep(`Копирую ${part} на самой магнитоле`);
+  await adb(sh(serial, `dd if=${src} of=${tmp} bs=4194304`), 60 * 60 * 1000);
+  const devSize = Number(String((await adb(sh(serial, `stat -c %s ${tmp}`), 15000)).out).trim());
+  if (devSize !== size) {
+    await adb(sh(serial, `rm -f ${tmp}`), 15000);
+    return { ok: false, error: `Копия на магнитоле неполная (${devSize || 0} из ${size} байт)` };
+  }
+  const want = (String((await adb(sh(serial, `sha256sum ${tmp}`), 30 * 60 * 1000)).out).match(SHA_RE) || [])[0]?.toLowerCase();
+  if (!want) {
+    await adb(sh(serial, `rm -f ${tmp}`), 15000);
+    return { ok: false, error: "Магнитола не посчитала контрольную сумму (нет sha256sum)" };
+  }
+  onStep("Переношу образ на компьютер");
+  fs.mkdirSync(outDir, { recursive: true });
+  const file = path.join(outDir, `${part}.img`);
+  const pull = await adb(["-s", serial, "pull", tmp, file], 4 * 60 * 60 * 1000);
+  await adb(sh(serial, `rm -f ${tmp}`), 15000);
+  if (!fs.existsSync(file)) return { ok: false, error: "Не удалось перенести образ: " + String(pull.out).slice(0, 200) };
+  onStep("Сверяю на компьютере");
+  const got = await sha256Local(file);
+  if (got !== want || fs.statSync(file).size !== size) {
+    fs.rmSync(file, { force: true });
+    return { ok: false, error: "Образ на компьютере не совпал с магнитолой: файл удалён" };
+  }
+  fs.writeFileSync(path.join(outDir, `${part}.sha256`), `${got} *${part}.img\n`);
+  return { ok: true, file, partition: part, bytes: size, sha256: got, model: info.model, build: info.build };
+}
+
+module.exports = { dumpPartition, applyRegional, parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };

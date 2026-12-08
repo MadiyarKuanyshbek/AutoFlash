@@ -170,6 +170,7 @@ contextBridge.exposeInMainWorld("autoflash", {
     navInstall: (opts) => ipcRenderer.invoke("nav:install", opts),
     applyRegional: (opts) => ipcRenderer.invoke("adb:apply-regional", opts),
     screenshot: (opts) => ipcRenderer.invoke("adb:screenshot", opts),
+    dumpPartition: (opts) => ipcRenderer.invoke("adb:dump-partition", opts),
     pushFirmware: (opts) => ipcRenderer.invoke("adb:push-firmware", opts),
     setApkForTest: (file) => ipcRenderer.invoke("adb:set-apk-for-test", file),
   },

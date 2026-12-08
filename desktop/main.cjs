@@ -828,6 +828,12 @@ ipcMain.handle("adb:screenshot", async (_e, { serial, label }) => {
   fs.writeFileSync(file, buf);
   return { ok: true, file, size: buf.length, width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 });
+// Снять образ раздела с магнитолы на компьютер (резервная копия и основа для своей сборки). Только чтение раздела.
+ipcMain.handle("adb:dump-partition", async (_e, { serial, name }) => {
+  if (!rootTools.SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const dir = path.join(app.getPath("documents"), "AutoFlash", "5 Копии данных приложения", "Образы с магнитолы", new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19));
+  return rootTools.dumpPartition(runAdb, String(serial), { name: String(name || "system"), outDir: dir });
+});
 ipcMain.handle("adb:set-slot", async (_e, { serial, index }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.setActiveSlot(runAdb, serial, index) : { ok: false, error: "Некорректное устройство" }));
 ipcMain.handle("adb:pick-image", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Выберите образ раздела (.bin/.img)", properties: ["openFile"], filters: [{ name: "Образ раздела", extensions: ["bin", "img"] }] });

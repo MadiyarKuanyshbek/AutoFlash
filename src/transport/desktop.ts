@@ -213,6 +213,7 @@ export type DesktopBridge = {
     navStatus(): Promise<{ ok: boolean; error?: string; apk?: string; map?: string; apkSize?: number; mapSize?: number }>;
     navInstall(opts: { serial: string }): Promise<{ ok: boolean; error?: string; app?: string; map?: string; mapBytes?: number; verifiedOnDevice?: boolean; appInstalled?: boolean; note?: string }>;
     applyRegional(opts: { serial: string; locale?: string; timezone?: string }): Promise<{ ok: boolean; error?: string; got?: { locale: string; timezone: string }; note?: string }>;
+    dumpPartition(opts: { serial: string; name?: string }): Promise<{ ok: boolean; error?: string; file?: string; partition?: string; bytes?: number; sha256?: string; model?: string; build?: string }>;
     screenshot(opts: { serial: string; label?: string }): Promise<{ ok: boolean; error?: string; file?: string; size?: number; width?: number; height?: number }>;
     pushFirmware(opts: { serial: string }): Promise<{ ok: boolean; error?: string; dest?: string; size?: number; sha256?: string; verifiedOnDevice?: boolean }>;
     snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;

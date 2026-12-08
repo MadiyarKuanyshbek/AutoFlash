@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -13,7 +13,7 @@ const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 /** Простая модель магнитолы: умеет ровно те команды, что использует roottools. */
 function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string; ab?: boolean; freeDataKb?: number; corrupt?: boolean; partSize?: number; roProps?: boolean; latin?: boolean } = {}) {
-  const st = { ime: undefined as string | undefined, root: false, canRoot: opts.root ?? true, files: {} as Record<string, string>, parts: {} as Record<string, string>, sizes: {} as Record<string, number>, log: [] as string[], activeSlot: opts.slot ?? "_a" };
+  const st = { dump: {} as Record<string, string>, ime: undefined as string | undefined, root: false, canRoot: opts.root ?? true, files: {} as Record<string, string>, parts: {} as Record<string, string>, sizes: {} as Record<string, number>, log: [] as string[], activeSlot: opts.slot ?? "_a" };
   const props: Record<string, string> = {
     "ro.build.display.id": "full_ac8x_demo-userdebug 9 PI test-keys",
     "ro.build.type": "userdebug",
@@ -43,7 +43,7 @@ function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string;
       return out("1 file pushed, 0 skipped. 10 MB/s (1 bytes in 0.1s)\n");
     }
     if (args[2] === "pull") {
-      require("node:fs").writeFileSync(args[4], "orig");
+      require("node:fs").writeFileSync(args[4], st.dump[args[3]] !== undefined ? (opts.corrupt ? "bad" : st.dump[args[3]]) : "orig");
       return out("1 file pulled\n");
     }
     if (cmd === "id") return out(st.root ? "uid=0(root) gid=0(root)\n" : "uid=2000(shell)\n");
@@ -82,6 +82,14 @@ function fakeDevice(opts: { root?: boolean; debuggable?: boolean; slot?: string;
       st.parts[tgt] = st.files["/data/local/tmp/af_slot.img"];
       return out("512+0 records in\n512+0 records out\n");
     }
+    if (cmd.startsWith("dd if=/dev/block/by-name/") && cmd.includes("of=/data/local/tmp/af_dump_")) {
+      const tgt = cmd.match(/of=(\S+)/)![1];
+      st.dump[tgt] = "SYSTEM-IMAGE-BYTES";
+      st.files[tgt] = sha(Buffer.from("SYSTEM-IMAGE-BYTES"));
+      st.sizes[tgt] = 18;
+      return out("");
+    }
+    if (cmd.startsWith("stat -c %s ")) return out(String(st.sizes[cmd.slice(11).trim()] ?? 0) + "\n");
     if (cmd.startsWith("dd if=/dev/block")) {
       const src = cmd.match(/if=(\S+)/)![1];
       return out((st.parts[src] ?? "x") + "  -\n");
@@ -312,5 +320,29 @@ describe("навигация Казахстан (OsmAnd + карта)", () => {
   it("плохой адрес и пустая папка", async () => {
     expect((await nk.installNavKz(navDevice().adb, "x; rm", { dir: pkgDir() })).ok).toBe(false);
     expect((await nk.installNavKz(navDevice().adb, "192.168.1.50:5555", { dir: null })).ok).toBe(false);
+  });
+});
+
+describe("снятие образа раздела с магнитолы", () => {
+  it("копирует раздел, переносит на компьютер и сверяет хеш на обеих сторонах", async () => {
+    const d = fakeDevice({ partSize: 18 });
+    const out = mkdtempSync(join(tmpdir(), "dump-"));
+    const r = await rt.dumpPartition(d.adb, "192.168.1.50:5555", { name: "system", outDir: out, pause: np });
+    expect(r.error).toBeUndefined();
+    expect(r.ok).toBe(true);
+    expect(r.partition).toBe("system_a");
+    expect(r.bytes).toBe(18);
+    expect(readFileSync(r.file, "utf8")).toBe("SYSTEM-IMAGE-BYTES");
+    expect(readFileSync(join(out, "system_a.sha256"), "utf8")).toContain(r.sha256);
+    expect(d.st.log.some((l: string) => l.includes("rm -f /data/local/tmp/af_dump_"))).toBe(true);
+  });
+  it("не снимает без root, с чужим именем и с повреждённой передачей (файл удаляется)", async () => {
+    const out = mkdtempSync(join(tmpdir(), "dump-"));
+    expect((await rt.dumpPartition(fakeDevice({ root: false }).adb, "192.168.1.50:5555", { name: "system", outDir: out, pause: np })).ok).toBe(false);
+    expect((await rt.dumpPartition(fakeDevice().adb, "192.168.1.50:5555", { name: "system; rm -rf /", outDir: out, pause: np })).ok).toBe(false);
+    expect((await rt.dumpPartition(fakeDevice().adb, "192.168.1.50:5555", { name: "nosuch", outDir: out, pause: np })).ok).toBe(false);
+    const bad = await rt.dumpPartition(fakeDevice({ partSize: 18, corrupt: true }).adb, "192.168.1.50:5555", { name: "system", outDir: out, pause: np });
+    expect(bad.ok).toBe(false);
+    expect(existsSync(join(out, "system_a.img"))).toBe(false);
   });
 });
