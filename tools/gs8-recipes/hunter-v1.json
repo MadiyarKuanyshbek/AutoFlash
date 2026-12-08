@@ -1,0 +1,32 @@
+{
+ "name": "v1 Hunter Plus (прошивка №130, 2024-06-06): русский язык по умолчанию, время Казахстана, RuStore, NewPipe, dm-verity пересчитан",
+ "stock_dir": "C:/AF/hp_stock",
+ "out_dir": "C:/Users/madia/Documents/AutoFlash/13 Изменённые (наши)/Changan Hunter Plus/v1 Русский язык, время Казахстана, RuStore, NewPipe (№130)",
+ "work_dir": "C:/AF/work",
+ "images": [
+  "system"
+ ],
+ "add": [
+  {
+   "src": "C:/AF/work/RuStore.apk",
+   "sha256": "5a972c53031a4e7c3cca1095cf70eed53df9c83c414492020d59cabc227812fa",
+   "dir": "system/app/RuStore",
+   "name": "RuStore.apk",
+   "native": "arm64-v8a"
+  },
+  {
+   "src": "C:/AF/dl/NewPipe.apk",
+   "sha256": "0ab2b9b5103bd3173cb4540f9a2fe660d93a44ac17254e7d13b26d1d8f012192",
+   "dir": "system/app/NewPipe",
+   "name": "NewPipe.apk",
+   "native": "arm64-v8a"
+  }
+ ],
+ "replace": [
+  {
+   "src": "C:/AF/hp/bp_new.prop",
+   "sha256": "4d910eb55720b6c830280585d42fff4afb67f9dd1cfbf64e3828b5b9ff5c06db",
+   "path": "system/build.prop"
+  }
+ ]
+}
