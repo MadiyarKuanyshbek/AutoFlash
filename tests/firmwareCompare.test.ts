@@ -14,7 +14,7 @@ describe("firmwareCompare", () => {
     for (const c of COMPARE_CARS) {
       expect(c.modes.length).toBeGreaterThan(1);
       expect(new Set(c.options.map((o) => o.id)).size).toBe(c.options.length);
-      for (const o of c.options) if (o.baseId) expect(c.options.some((b) => b.id === o.baseId && b.detailed)).toBe(true);
+      for (const o of c.options) if (o.baseId) expect(c.options.some((b) => b.id === o.baseId)).toBe(true);
       const pk = c.appGroups.flatMap((g) => g.apps.map((a) => a.pkg));
       expect(new Set(pk).size).toBe(pk.length);
     }

@@ -1,0 +1,42 @@
+{
+ "name": "v5 (платформа A60, ноябрь 2024, CarPlay): русский язык по умолчанию, время Казахстана, RuStore, NewPipe",
+ "stock_dir": "C:/AF/stock_a60",
+ "out_dir": "C:/Users/madia/Documents/AutoFlash/13 Изменённые (наши)/GAC GS8 II/v5 A60 CarPlay 2024-11 Русский язык, время Казахстана, RuStore, NewPipe",
+ "work_dir": "C:/AF/work",
+ "images": [
+  "a60_a",
+  "a60_b"
+ ],
+ "add": [
+  {
+   "src": "C:/AF/work/RuStore.apk",
+   "sha256": "5a972c53031a4e7c3cca1095cf70eed53df9c83c414492020d59cabc227812fa",
+   "dir": "system/app/RuStore",
+   "name": "RuStore.apk",
+   "native": "arm64-v8a"
+  },
+  {
+   "src": "C:/AF/dl/NewPipe.apk",
+   "sha256": "0ab2b9b5103bd3173cb4540f9a2fe660d93a44ac17254e7d13b26d1d8f012192",
+   "dir": "system/app/NewPipe",
+   "name": "NewPipe.apk",
+   "native": "arm64-v8a"
+  }
+ ],
+ "replace": {
+  "a60_a": [
+   {
+    "src": "C:/AF/bp/a60a_build.prop",
+    "sha256": "19fb5b31b31fd8de23d0167864e9038825fae26160165894bfd2a838a0163753",
+    "path": "system/build.prop"
+   }
+  ],
+  "a60_b": [
+   {
+    "src": "C:/AF/bp/a60b_build.prop",
+    "sha256": "09f33b7dff24c23c72dd1cb6e5ca8f4bd146ef02358fac3ebe3fcd87d2e4b237",
+    "path": "system/build.prop"
+   }
+  ]
+ }
+}
