@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { analyzeCar, identifyFamily, type Family, type Finding } from "../core/carFamily";
+import { desktopBridge } from "../transport/desktop";
+import { Badge, Body, Button, Card, H2, Muted } from "./kit";
+
+type Scan = { root: boolean; model: string; build: string; slot: string; ab: boolean; family: Family; findings: Finding[]; packages: number };
+type Saved = { dir: string; device: string; at: string; model?: string; build?: string; images: string[] };
+
+const LEVEL: Record<Finding["level"], { tone: "good" | "warn" | "muted" | "accent"; label: string }> = {
+  fix: { tone: "warn", label: "Исправить" },
+  add: { tone: "accent", label: "Добавить" },
+  info: { tone: "muted", label: "Сведения" },
+  warn: { tone: "warn", label: "Внимание" },
+};
+
+/** Мастер машины: при подключении сам читает блок, определяет прошивку, показывает, что улучшить, и снимает копию системы. */
+export function CarWizard({ serial }: { serial: string }) {
+  const bridge = desktopBridge();
+  const [scan, setScan] = useState<Scan | null>(null);
+  const [busy, setBusy] = useState<"scan" | "backup" | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [progress, setProgress] = useState("");
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const scanned = useRef<string | null>(null);
+
+  const refreshSaved = useCallback(async () => {
+    if (bridge) setSaved(await bridge.adb.carSaved());
+  }, [bridge]);
+
+  const doScan = useCallback(async () => {
+    if (!bridge) return;
+    setBusy("scan");
+    setMsg(null);
+    try {
+      const r = await bridge.adb.carScan({ serial });
+      if (!r.ok) {
+        setScan(null);
+        setMsg({ ok: false, text: r.error ?? "Блок не ответил" });
+        return;
+      }
+      const props = r.props ?? {};
+      const pk = r.packages ?? [];
+      setScan({ root: !!r.root, model: r.model ?? "", build: r.build ?? "", slot: r.slot ?? "", ab: !!r.ab, family: identifyFamily(props), findings: analyzeCar(props, pk, { root: !!r.root }), packages: pk.length });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(null);
+    }
+  }, [bridge, serial]);
+
+  // При появлении машины читаем её сразу, один раз на подключение.
+  useEffect(() => {
+    if (!bridge || scanned.current === serial) return;
+    scanned.current = serial;
+    void doScan();
+    void refreshSaved();
+  }, [bridge, serial, doScan, refreshSaved]);
+
+  useEffect(() => (bridge ? bridge.adb.onProgress((p) => setProgress(p.text)) : undefined), [bridge]);
+
+  if (!bridge) return null;
+
+  async function backup() {
+    setBusy("backup");
+    setMsg(null);
+    setProgress("");
+    try {
+      const r = await bridge!.adb.carBackup({ serial });
+      if (r.ok) {
+        const bad = (r.failed ?? []).map((f) => `${f.partition}: ${f.error}`);
+        setMsg({ ok: true, text: `Снято и проверено: ${(r.images ?? []).map((i) => i.file).join(", ")}. Папка: ${r.dir}.${bad.length ? " Не снято: " + bad.join("; ") : ""}` });
+      } else setMsg({ ok: false, text: r.error ?? "Копия не снята" });
+      await refreshSaved();
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card tone="warn">
+      <H2>Машина: мастер</H2>
+      <Muted>Подключённая магнитола читается сама. Ничего не меняется, пока вы не нажмёте кнопку.</Muted>
+      {busy === "scan" ? <Badge tone="muted" text="Читаю магнитолу…" /> : null}
+      {scan ? (
+        <View style={{ gap: 6 }}>
+          <Body style={{ fontWeight: "800" }}>{scan.family.title}</Body>
+          <Muted>{`Модель: ${scan.model || "?"} · сборка: ${scan.build || "?"} · приложений: ${scan.packages}${scan.ab ? ` · слот ${scan.slot || "?"}` : ""}`}</Muted>
+          <Badge tone={scan.root ? "good" : "warn"} text={scan.root ? "root есть: образы снимаются" : "root нет: образы снять нельзя"} />
+          <Muted>{`Что можно менять: ${scan.family.canChange}`}</Muted>
+          {scan.family.buildFolder ? <Muted>{`Наша готовая сборка: «13 Изменённые (наши)\${scan.family.buildFolder}». Записывается кнопкой «Записать образ» ниже, после копии.`}</Muted> : <Muted>Готовой сборки для этого устройства нет: сначала снимите копию, по ней можно построить новую.</Muted>}
+          <H2>Что можно улучшить</H2>
+          {scan.findings.map((f) => (
+            <View key={f.id} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+              <Badge tone={LEVEL[f.level].tone} text={LEVEL[f.level].label} />
+              <Body style={{ flex: 1 }}>{f.text}</Body>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Button title="Прочитать магнитолу заново" kind="ghost" disabled={busy !== null} onPress={() => void doScan()} />
+      <Button title={busy === "backup" ? "Снимаю копию…" : "Снять копию системы (system, vendor, boot) и сохранить"} disabled={busy !== null || (scan !== null && !scan.root)} onPress={() => void backup()} />
+      {busy === "backup" && progress ? <Muted>{progress}</Muted> : null}
+      {msg ? <Badge tone={msg.ok ? "good" : "bad"} text={msg.text} /> : null}
+      <H2>Сохранённые копии</H2>
+      {saved.length === 0 ? <Muted>Пока нет. Копия сохраняется в «4 Копии прошивок блоков\Снятые с машины» вместе с паспортом (свойства, список приложений, контрольные суммы).</Muted> : null}
+      {saved.slice(0, 8).map((s) => (
+        <Muted key={s.dir}>{`${s.at.slice(0, 16).replace("T", " ")} · ${s.model || s.device} · ${s.images.join(", ") || "образов нет"}`}</Muted>
+      ))}
+      <Button title="Открыть папку с копиями" kind="ghost" onPress={() => void bridge.adb.carOpen()} />
+    </Card>
+  );
+}

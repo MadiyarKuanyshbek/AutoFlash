@@ -171,6 +171,15 @@ contextBridge.exposeInMainWorld("autoflash", {
     applyRegional: (opts) => ipcRenderer.invoke("adb:apply-regional", opts),
     screenshot: (opts) => ipcRenderer.invoke("adb:screenshot", opts),
     dumpPartition: (opts) => ipcRenderer.invoke("adb:dump-partition", opts),
+    carScan: (opts) => ipcRenderer.invoke("adb:car-scan", opts),
+    carBackup: (opts) => ipcRenderer.invoke("adb:car-backup", opts),
+    carSaved: () => ipcRenderer.invoke("adb:car-saved"),
+    carOpen: (dir) => ipcRenderer.invoke("adb:car-open", dir),
+    onProgress: (cb) => {
+      const h = (_e, p) => cb(p);
+      ipcRenderer.on("adb:progress", h);
+      return () => ipcRenderer.removeListener("adb:progress", h);
+    },
     pushFirmware: (opts) => ipcRenderer.invoke("adb:push-firmware", opts),
     setApkForTest: (file) => ipcRenderer.invoke("adb:set-apk-for-test", file),
   },

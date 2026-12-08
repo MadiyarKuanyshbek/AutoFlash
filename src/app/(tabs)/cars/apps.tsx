@@ -8,6 +8,7 @@ import { vehicleTitle } from "../../../storage/model";
 import { useStore } from "../../../storage/store";
 import { desktopBridge } from "../../../transport/desktop";
 import { Badge, Body, Button, Card, Field, H2, Muted, Screen, colors } from "../../../ui/kit";
+import { CarWizard } from "../../../ui/CarWizard";
 import { RootPanel } from "../../../ui/RootPanel";
 
 type Found = { ip: string; port: number };
@@ -438,6 +439,7 @@ export default function AppsScreen() {
           </>
         ) : null}
       </Card>
+      {serial ? <CarWizard serial={serial} /> : null}
       {serial ? <RootPanel serial={serial} /> : null}
 
       {serial ? (

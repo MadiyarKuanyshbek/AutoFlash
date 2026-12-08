@@ -834,6 +834,80 @@ ipcMain.handle("adb:dump-partition", async (_e, { serial, name }) => {
   const dir = path.join(app.getPath("documents"), "AutoFlash", "5 Копии данных приложения", "Образы с магнитолы", new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19));
   return rootTools.dumpPartition(runAdb, String(serial), { name: String(name || "system"), outDir: dir });
 });
+// ───────────── Мастер машины: скан (только чтение) и копия системы в «4 Копии прошивок блоков» ─────────────
+const CAR_BACKUP_PARTS = ["system", "vendor", "boot"];
+function carBackupRoot() {
+  return path.join(lib.dirFor("fwBackups"), "Снятые с машины");
+}
+function safeDirName(s) {
+  return String(s || "unknown").replace(/[^\w\-.]+/g, "_").slice(0, 48) || "unknown";
+}
+async function carRead(serial) {
+  const info = await rootTools.probe(runAdb, serial);
+  if (!info.ok) return info;
+  const g = await runAdb(["-s", serial, "shell", "getprop"], 20000);
+  const props = rootTools.parseProps(g.out);
+  const pk = await runAdb(["-s", serial, "shell", "pm", "list", "packages"], 60000);
+  const packages = [...String(pk.out).matchAll(/^package:([\w.]+)\s*$/gm)].map((m) => m[1]).sort();
+  const keep = {};
+  for (const [k, v] of Object.entries(props)) if (/^(ro\.(product|build|board|hardware|boot|system|vendor|bootloader)|persist\.sys\.|ro\.adb|ro\.debuggable)/.test(k)) keep[k] = v;
+  return { ok: true, info, props: keep, packages };
+}
+ipcMain.handle("adb:car-scan", async (_e, { serial }) => {
+  if (!rootTools.SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const r = await carRead(String(serial));
+  if (!r.ok) return r;
+  return { ok: true, root: r.info.root, via: r.info.via, slot: r.info.slot, ab: r.info.ab, partitions: r.info.partitions, freeDataMb: r.info.freeDataMb, notes: r.info.notes, model: r.info.model, build: r.info.build, props: r.props, packages: r.packages };
+});
+ipcMain.handle("adb:car-backup", async (_e, { serial }) => {
+  if (!rootTools.SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const r = await carRead(String(serial));
+  if (!r.ok) return r;
+  if (!r.info.root) return { ok: false, error: "Для снятия образов нужен root. Свойства и список приложений прочитаны без него.", noRoot: true };
+  const device = safeDirName(r.props["ro.product.device"] || r.info.model);
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const dir = path.join(carBackupRoot(), device, stamp);
+  fs.mkdirSync(dir, { recursive: true });
+  const send = (text) => win?.webContents.send("adb:progress", { text });
+  const images = [];
+  const failed = [];
+  for (const part of CAR_BACKUP_PARTS) {
+    send(`Раздел ${part}: начинаю`);
+    const d = await rootTools.dumpPartition(runAdb, String(serial), { name: part, outDir: dir, onStep: (t) => send(`${part}: ${t}`) });
+    if (d.ok) images.push({ partition: d.partition, file: path.basename(d.file), bytes: d.bytes, sha256: d.sha256 });
+    else failed.push({ partition: part, error: d.error });
+  }
+  const passport = { at: new Date().toISOString(), device, model: r.info.model, build: r.info.build, slot: r.info.slot, props: r.props, packages: r.packages, images, failed };
+  fs.writeFileSync(path.join(dir, "ПАСПОРТ.json"), JSON.stringify(passport, null, 2), "utf8");
+  const lines = [`Машина: ${r.info.model || device}`, `Устройство: ${device}`, `Сборка: ${r.info.build}`, `Снято: ${passport.at}`, "", "Образы:", ...images.map((i) => `  ${i.file}  ${i.bytes} байт  sha256 ${i.sha256}`), ...failed.map((f) => `  НЕ СНЯТ ${f.partition}: ${f.error}`)];
+  fs.writeFileSync(path.join(dir, "ПАСПОРТ.txt"), lines.join(String.fromCharCode(13, 10)), "utf8");
+  send(images.length ? "Копия готова" : "Копия не снята");
+  return { ok: images.length > 0, error: images.length ? undefined : failed.map((f) => `${f.partition}: ${f.error}`).join("; "), dir, images, failed };
+});
+ipcMain.handle("adb:car-saved", async () => {
+  const root = carBackupRoot();
+  const out = [];
+  try {
+    for (const dev of fs.readdirSync(root)) {
+      for (const st of fs.readdirSync(path.join(root, dev))) {
+        const pj = path.join(root, dev, st, "ПАСПОРТ.json");
+        if (!fs.existsSync(pj)) continue;
+        try {
+          const p = JSON.parse(fs.readFileSync(pj, "utf8"));
+          out.push({ dir: path.join(root, dev, st), device: dev, at: p.at, model: p.model, build: p.build, images: (p.images || []).map((i) => i.file) });
+        } catch {}
+      }
+    }
+  } catch {}
+  return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+});
+ipcMain.handle("adb:car-open", async (_e, dir) => {
+  const d = path.resolve(String(dir || carBackupRoot()));
+  if (!d.startsWith(path.resolve(lib.dirFor("fwBackups")))) return false;
+  fs.mkdirSync(d, { recursive: true });
+  await shell.openPath(d);
+  return true;
+});
 ipcMain.handle("adb:set-slot", async (_e, { serial, index }) => (rootTools.SERIAL_RE.test(String(serial)) ? rootTools.setActiveSlot(runAdb, serial, index) : { ok: false, error: "Некорректное устройство" }));
 ipcMain.handle("adb:pick-image", async () => {
   const r = await dialog.showOpenDialog(win, { title: "Выберите образ раздела (.bin/.img)", properties: ["openFile"], filters: [{ name: "Образ раздела", extensions: ["bin", "img"] }] });
