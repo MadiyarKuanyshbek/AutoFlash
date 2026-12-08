@@ -1,0 +1,32 @@
+{
+ "name": "v1 CS55 Plus (SWC.203O, 2024-03-27): русский язык по умолчанию, время Казахстана, RuStore, NewPipe, dm-verity пересчитан",
+ "stock_dir": "C:/AF/cs55_stock",
+ "out_dir": "C:/Users/madia/Documents/AutoFlash/13 Изменённые (наши)/Changan CS55 Plus/v1 Русский язык, время Казахстана, RuStore, NewPipe (v5.9)",
+ "work_dir": "C:/AF/work",
+ "images": [
+  "system"
+ ],
+ "add": [
+  {
+   "src": "C:/AF/work/RuStore.apk",
+   "sha256": "5a972c53031a4e7c3cca1095cf70eed53df9c83c414492020d59cabc227812fa",
+   "dir": "system/app/RuStore",
+   "name": "RuStore.apk",
+   "native": "arm64-v8a"
+  },
+  {
+   "src": "C:/AF/dl/NewPipe.apk",
+   "sha256": "0ab2b9b5103bd3173cb4540f9a2fe660d93a44ac17254e7d13b26d1d8f012192",
+   "dir": "system/app/NewPipe",
+   "name": "NewPipe.apk",
+   "native": "arm64-v8a"
+  }
+ ],
+ "replace": [
+  {
+   "src": "C:/AF/cs55/bp_new.prop",
+   "sha256": "d65df8182eb8146e0af0cba0eb79965380388b7d1e7915263bb839db8b5063d3",
+   "path": "system/build.prop"
+  }
+ ]
+}

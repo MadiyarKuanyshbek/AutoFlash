@@ -795,7 +795,7 @@ ipcMain.handle("adb:system-push", async (_e, { serial, remote }) => {
 });
 ipcMain.handle("adb:flash-slot", async (_e, { serial, base, confirm }) => {
   if (!pickedImage || !fs.existsSync(pickedImage)) return { ok: false, error: "Сначала выберите файл образа" };
-  return rootTools.flashInactiveSlot(runAdb, serial, { image: pickedImage, base: String(base || "system"), confirm: confirm === true });
+  return rootTools.flashInactiveSlot(runAdb, serial, { image: pickedImage, base: (base === "auto" ? rootTools.guessBase(pickedImage) : null) || String(base && base !== "auto" ? base : "system"), confirm: confirm === true });
 });
 // Навигация для Казахстана (OsmAnd + офлайн-карта) из папки «2 Приложения для магнитолы».
 const navKz = require("./navkz.cjs");

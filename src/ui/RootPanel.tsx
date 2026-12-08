@@ -52,7 +52,7 @@ export function RootPanel({ serial }: { serial: string }) {
 
   const doFlash = () =>
     run("flash", async () => {
-      const r = await bridge.adb.flashSlot({ serial, base: "system", confirm: true });
+      const r = await bridge.adb.flashSlot({ serial, base: "auto", confirm: true });
       setArmed(false);
       if (r.ok) {
         setFlashed({ cur: r.currentSlot ?? "", next: r.nextSlot ?? "" });
@@ -117,13 +117,13 @@ export function RootPanel({ serial }: { serial: string }) {
       <Button title={busy === "dump" ? "Снимаю образ (несколько минут)…" : "Снять образ system с магнитолы на компьютер (резервная копия)"} kind="ghost" disabled={!!busy || !probe?.root} onPress={() => void dump()} />
       <Button title={busy === "nav" ? "Устанавливаю навигацию (несколько минут)…" : "Навигация Казахстан: OsmAnd + офлайн-карта"} kind="ghost" disabled={!!busy} onPress={() => void nav()} />
       <Button title={busy === "regional" ? "Применяю…" : "Русский язык и время Казахстана (UTC+5) на магнитоле"} kind="ghost" disabled={!!busy || !probe?.root} onPress={() => void regional()} />
-      <Button title="Записать образ system в неактивный слот…" kind="ghost" disabled={!!busy || !probe?.canFlashSlot} onPress={() => void pickAndFlash()} />
+      <Button title="Записать образ (system, vendor или boot) в неактивный слот…" kind="ghost" disabled={!!busy || !probe?.canFlashSlot} onPress={() => void pickAndFlash()} />
       {!probe?.canFlashSlot ? <Muted>Запись образа станет доступна после проверки, если есть root и слоты A/B.</Muted> : null}
       {armed && image ? (
         <Card tone="warn">
           <H2>Подтвердите запись</H2>
           <Body>{`Образ: ${image.path.split(/[\\\\/]/).pop()} (${(image.size / 1048576).toFixed(0)} МБ).`}</Body>
-          <Body>{`Будет перезаписан неактивный раздел system${probe?.otherSlot ?? ""}. Текущая система не изменится, откат: переключить слот обратно. Образ сверяется по хешу до и после записи.`}</Body>
+          <Body>{`Будет перезаписан неактивный слот${probe?.otherSlot ? " (" + probe.otherSlot + ")" : ""}, раздел определён по имени файла. Текущая система не изменится, откат: переключить слот обратно. Образ сверяется по хешу до и после записи.`}</Body>
           <Button title={busy === "flash" ? "Записываю…" : "Да, записать"} kind="danger" disabled={!!busy} onPress={() => void doFlash()} />
           <Button title="Отмена" kind="ghost" onPress={() => setArmed(false)} />
         </Card>

@@ -346,3 +346,13 @@ describe("снятие образа раздела с магнитолы", () =>
     expect(existsSync(join(out, "system_a.img"))).toBe(false);
   });
 });
+
+describe("раздел по имени образа", () => {
+  it("определяет system, vendor и boot и не путает чужие имена", () => {
+    expect(rt.guessBase("C:/x/Changan CS55 Plus — образ system — v5.9.bin")).toBe("system");
+    expect(rt.guessBase("D:/a/vendor.img")).toBe("vendor");
+    expect(rt.guessBase("boot_a.img")).toBe("boot");
+    expect(rt.guessBase("bootloader-system-image.bin")).toBe("system");
+    expect(rt.guessBase("photo.png")).toBeNull();
+  });
+});

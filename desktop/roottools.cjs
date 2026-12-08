@@ -238,6 +238,12 @@ async function applyRegional(adb, serial, { locale = "ru-RU", timezone = "Asia/A
   return { ok: true, got, keyboard, note: "Значения записаны." + (keyboard ? " Выбрана стандартная клавиатура (есть русская раскладка)." : " Клавиатуру не меняли: если нет русской раскладки, выберите её в настройках.") + " Перезагрузите магнитолу, чтобы язык и время применились везде." };
 }
 
+/** По имени файла образа определяет раздел: system, vendor или boot. Не нашли: null. */
+function guessBase(file) {
+  const m = /(?:^|[^a-z])(system|vendor|boot)(?:[^a-z]|$)/i.exec(path.basename(String(file || "")));
+  return m ? m[1].toLowerCase() : null;
+}
+
 /** Снимает образ раздела с работающей магнитолы на компьютер (резервная копия и основа для своей сборки). Читает, ничего не пишет в разделы.
  * name: "system", "boot", "vendor"… (для A/B берётся активный слот). Образ копируется через /data/local/tmp и сверяется по sha256 на обеих сторонах. */
 async function dumpPartition(adb, serial, { name, outDir, onStep = () => {}, pause } = {}) {
@@ -282,4 +288,4 @@ async function dumpPartition(adb, serial, { name, outDir, onStep = () => {}, pau
   return { ok: true, file, partition: part, bytes: size, sha256: got, model: info.model, build: info.build };
 }
 
-module.exports = { dumpPartition, applyRegional, parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };
+module.exports = { guessBase, dumpPartition, applyRegional, parseProps, parseDf, parseByName, ensureRoot, probe, remountSystem, pushSystemFile, flashInactiveSlot, setActiveSlot, sha256Local, SERIAL_RE };
