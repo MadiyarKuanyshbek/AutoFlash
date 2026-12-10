@@ -8,6 +8,7 @@ import { carLabel } from "../../../core/shelves";
 import { useStore } from "../../../storage/store";
 import { ConnectedBanner } from "../../../ui/ConnectedBanner";
 import { LibraryCard } from "../../../ui/LibraryCard";
+import { OurBuilds } from "../../../ui/OurBuilds";
 import { OriginPicker } from "../../../ui/OriginPicker";
 import { UpdateSourcesCard } from "../../../ui/UpdateSourcesCard";
 import { OfflineNote, useOnline } from "../../../ui/useOnline";
@@ -78,6 +79,7 @@ export default function FilesSearch() {
           <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{carLabel(connected)}</Text>
         </Pressable>
       ) : null}
+      {!query.trim() ? <OurBuilds /> : null}
       {query.trim() && !isVin && found.length === 0 ? (
         <Card>
           <Body>Такой машины в списке нет.</Body>

@@ -9,6 +9,7 @@ import { useStore } from "../../storage/store";
 import { desktopBridge, type DiscoveryItem } from "../../transport/desktop";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Screen, colors } from "../../ui/kit";
 import { FactoryCompare, FirmwarePicker, pickerItemsOf, type PickerItem } from "../../ui/FactoryCompare";
+import { OurBuilds } from "../../ui/OurBuilds";
 import { MonitorGallery, useMonitorMedia } from "../../ui/MonitorGallery";
 import { useConnectedCar } from "../../ui/useCarShelves";
 
@@ -59,7 +60,7 @@ export default function MonitorTab() {
       if (!alive) return;
       const want = car.model.toLowerCase().replace(/\s+/g, "");
       const items = (r.cars ?? []).filter((c) => c.model.toLowerCase().replace(/\s+/g, "").includes(want) || want.includes(c.model.toLowerCase().replace(/\s+/g, "")));
-      setFw(items.flatMap((c) => [...c.factory, ...c.modified]).filter((x) => x.readiness?.level === "ready" || x.readiness?.level === "checking").slice(0, 8));
+      setFw(items.flatMap((c) => [...c.factory, ...c.modified]).filter((x) => x.readiness?.level === "ready" || x.readiness?.level === "checking").filter((x, i, all) => all.findIndex((y) => y.fileName === x.fileName && y.fileSize === x.fileSize) === i).slice(0, 8));
     });
     return () => {
       alive = false;
@@ -107,6 +108,7 @@ export default function MonitorTab() {
       {connected && connected.id !== car.id ? <Button title={`Показать подключённую: ${carLabel(connected)}`} kind="ghost" onPress={() => setCarId(connected.id)} /> : null}
 
       {items.length ? <FirmwarePicker items={items} value={selId} onChange={setFwId} /> : null}
+      {factory ? null : <OurBuilds key={car.id} car={car} />}
 
       <View style={{ flexDirection: "row", gap: 10 }}>
         {(["before", "after"] as const).map((m) => (

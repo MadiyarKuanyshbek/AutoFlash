@@ -15,6 +15,7 @@ import { CarCard } from "../../../ui/CarCard";
 import { CarConfigCard } from "../../../ui/CarConfigCard";
 import { FirmwareRouteCard } from "../../../ui/FirmwareRouteCard";
 import { KnowledgeSection } from "../../../ui/KnowledgeSection";
+import { OurBuilds } from "../../../ui/OurBuilds";
 import { StatusBadge, StatusLegend } from "../../../ui/StatusBadge";
 import { deriveStatus, type FileStatus } from "../../../core/fileStatus";
 import { knowledgeFor } from "../../../core/knowledge";
@@ -179,6 +180,8 @@ export default function CarFiles() {
       <FirmwareRouteCard car={car} vin={(connectedEcus ? liveScan?.vin : undefined) || vinParam || undefined} />
       <CarCard car={car} config={config} shelves={shelves} connection={connectedEcus && connection.status === "ready" ? { kind: connection.kind, label: connection.label } : null} vin={connectedEcus ? liveScan?.vin : undefined} ecus={connectedEcus} headUnit={connectedEcus ? headUnits.find((h) => h.vin === (liveScan?.vin ?? "")) : undefined} issues={knowledgeFor(car, knowledge).length} lastAction={fileLog.find((f) => f.carId === car.id) ? `${fileLog.find((f) => f.carId === car.id)!.name} (${new Date(fileLog.find((f) => f.carId === car.id)!.at).toLocaleDateString("ru-RU")})` : undefined} />
       <Muted>Всё для этой машины разложено по полкам. Нажмите на пункт, чтобы увидеть, для чего он, как будет выглядеть в машине и как ставится.</Muted>
+
+      <OurBuilds car={car} />
 
       <CarConfigCard config={config} onChange={(c) => store.setCarConfig(car.id, c)} suggestion={connectedEcus ? suggestFromVin(liveScan?.vinOnline) : null} />
 

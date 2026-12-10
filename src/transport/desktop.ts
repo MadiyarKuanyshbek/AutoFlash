@@ -24,6 +24,8 @@ export type DiscoveryItem = {
   labels?: string[]; publishedSha256?: string[]; sha256?: string | null; hashMatched?: boolean; progress?: { stage: string; done: number; total: number } | null; policy?: string | null; lastError?: string | null; tags?: string[];
   readiness?: { level: "ready" | "checking" | "link" | "problem"; label: string; rank: number }; purpose?: string; warranty?: "official" | "modified" | "unknown";
 };
+export type OurBuild = { car: string; version: string; dir: string; images: { file: string; bytes: number; unchanged: boolean; hasSum: boolean }[]; about: string[] };
+
 export type RootProbe = {
   ok: boolean; error?: string; root?: boolean; via?: string | null; model?: string; build?: string; type?: string; tags?: string; debuggable?: boolean; adbSecure?: string | null;
   ab?: boolean; slot?: string; otherSlot?: string; partitions?: string[]; freeDataMb?: number | null; freeSystemMb?: number | null; verity?: string; canWriteSystem?: boolean; canFlashSlot?: boolean; notes?: string[];
@@ -159,6 +161,11 @@ export type DesktopBridge = {
     open(make?: string, model?: string): Promise<boolean>;
     onProgress(cb: (p: { done: number; total: number; text: string }) => void): () => void;
   };
+  ours: {
+    list(): Promise<OurBuild[]>;
+    verify(dir: string): Promise<{ ok: boolean; error?: string; checked?: number }>;
+    open(dir?: string): Promise<boolean>;
+  };
   photos: { find(make: string, model: string, topic?: "screen" | "interior"): Promise<{ ok: boolean; photos: { url: string; title: string; author: string; license: string; kind?: "interior" | "exterior"; page: string }[]; error?: string }> };
   fwbackup: {
     save(data: { vin: string; ecuName: string; txId: string; software: string; pkgId: string; pkgVersion: string; dataBase64: string }): Promise<FirmwareBackupMeta>;
@@ -221,7 +228,7 @@ export type DesktopBridge = {
     onProgress(cb: (p: { text: string }) => void): () => void;
     screenshot(opts: { serial: string; label?: string }): Promise<{ ok: boolean; error?: string; file?: string; size?: number; width?: number; height?: number }>;
     pushFirmware(opts: { serial: string }): Promise<{ ok: boolean; error?: string; dest?: string; size?: number; sha256?: string; verifiedOnDevice?: boolean }>;
-    snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;
+    snapshot(opts: { serial: string; vin?: string; withApps?: boolean; deep?: boolean; partitions?: boolean }): Promise<{ ok: boolean; error?: string; file?: string; summary?: Record<string, string | null>; features?: Record<string, string[]>; packages?: number; userApps?: string[]; pulled?: string[]; deep?: { dir: string; root: boolean; systemApps: { pulled: number; skipped: number; bytes: number }; partitions: { name: string; size?: number; sha256?: string; skipped?: string }[]; notes: string[] } | null }>;
   };
   chooser: {
     onList(cb: (payload: { kind: ChooserKind; devices: ChooserDevice[] }) => void): () => void;

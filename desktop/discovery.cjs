@@ -1206,7 +1206,9 @@ function create(deps) {
     for (const r of results()) {
       if (r.kind !== "file" || r.excluded || !r.package || !core.firmwareNeed(r).keep) continue;
       if (core.firmwareNeed(r).category === "Программа для прошивки блоков" && !r.downloaded) continue;
-      const models = String(r.model || "").split(/;\s*/).map(norm).filter(Boolean);
+      // Марка в названии модели («GAC GAC GS8 II») создавала вторую карточку той же машины.
+      const noBrand = (m) => (m.toLowerCase().startsWith(String(r.brand).toLowerCase() + " ") ? m.slice(String(r.brand).length + 1).trim() : m);
+      const models = [...new Set(String(r.model || "").split(/;\s*/).map(norm).map(noBrand).filter(Boolean))];
       for (const m of models.length ? models : ["модель не указана"]) {
         const key = `${r.brand}|${m}`;
         if (!groups.has(key)) groups.set(key, { brand: r.brand, model: m, items: [] });

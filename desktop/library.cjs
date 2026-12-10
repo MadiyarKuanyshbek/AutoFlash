@@ -7,6 +7,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
+const ours = require("./ours.cjs");
 
 /** Папки в «Документы\AutoFlash» по порядку: цифра в начале задаёт порядок в проводнике. */
 const FOLDERS = {
@@ -121,6 +122,8 @@ function create({ ipcMain, app, net, shell, SELFTEST, analyzeFile, getWin }) {
       "   Копии прошивок блоков машины: снятые перед записью и снятые мастером (папка «Снятые с машины» (внутри папки устройства и даты) с паспортом). По ним можно вернуть прежнюю прошивку.",
       `${FOLDERS.backups}`,
       "   Ежедневные копии всех данных приложения (автомобили, пакеты, журнал).",
+      `${ours.FOLDER}`,
+      "   Наши готовые прошивки: машина, версия, образы и контрольные суммы. Видны в приложении на вкладке «Поиск файлов».",
       `${FOLDERS.photos}`,
       "   Ваши фото экрана магнитолы «До» и «После».",
       `${FOLDERS.reports}`,
@@ -306,6 +309,17 @@ function create({ ipcMain, app, net, shell, SELFTEST, analyzeFile, getWin }) {
     const dir = make ? (model ? carDir(make, model) : path.join(libraryDir(), safeName(make, 40))) : libraryDir();
     fs.mkdirSync(dir, { recursive: true });
     return shell.openPath(dir).then((r) => r === "");
+  });
+
+  // Наши готовые прошивки (папка «13 Изменённые (наши)»)
+  ipcMain.handle("ours:list", () => ours.listBuilds(rootDir()));
+  ipcMain.handle("ours:verify", (_e, dir) => ours.verifyBuild(rootDir(), dir));
+  ipcMain.handle("ours:open", (_e, dir) => {
+    const root = path.join(rootDir(), ours.FOLDER);
+    const d = path.resolve(String(dir || root));
+    if (d !== path.resolve(root) && !d.startsWith(path.resolve(root) + path.sep)) return false;
+    fs.mkdirSync(d, { recursive: true });
+    return shell.openPath(d).then((r) => r === "");
   });
 
   return { FOLDERS, dirFor, rootDir, migrate, addToLibrary, carDir, KINDS };

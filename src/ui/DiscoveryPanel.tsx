@@ -4,6 +4,7 @@ import { STATUS_RU, STATUS_TONE } from "../core/discoveryStatus";
 import { useStore } from "../storage/store";
 import { desktopBridge, type DiscoveryFilters, type DiscoveryItem, type DiscoveryQueue, type DiscoveryRecord, type DiscoverySource, type DiscoveryBrandRow, type DiscoveryCar, type DiscoveryDownloads, type DiscoveryPlatformInfo, type DiscoveryStatus } from "../transport/desktop";
 import { Badge, Body, Button, Card, Field, H2, Muted, Screen, colors } from "./kit";
+import { OurBuilds } from "./OurBuilds";
 
 type Tab = "dash" | "cars" | "queue" | "catalog" | "sources" | "export";
 const TABS: { id: Tab; label: string }[] = [
@@ -327,6 +328,7 @@ export function DiscoveryPanel({ initialTab }: { initialTab?: string } = {}) {
 
         {tab === "catalog" || tab === "cars" ? (
           <>
+            {tab === "cars" ? <OurBuilds /> : null}
             {tab === "cars" ? (
               <Card>
                 <H2>Прошивки по машинам</H2>

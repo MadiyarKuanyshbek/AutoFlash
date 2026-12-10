@@ -43,6 +43,13 @@ export default function RestoreScreen() {
       </Screen>
     );
   }
+  if (!id) {
+    return (
+      <Screen>
+        <Empty title="Копия не выбрана" hint="Откройте «Блоки, библиотека и копии» → «Мои автомобили» и нажмите «Вернуть эту прошивку» у нужной копии." />
+      </Screen>
+    );
+  }
   if (loadError) {
     return (
       <Screen>

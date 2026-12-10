@@ -14,6 +14,7 @@ import { vehicleTitle } from "../../storage/model";
 import { resolveModelYear } from "../../core/vin";
 import { desktopBridge } from "../../transport/desktop";
 import { ActionSheet, type SheetAction } from "../../ui/ActionSheet";
+import { HeadUnitWatch } from "../../ui/HeadUnitWatch";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Progress, Row, Screen, colors } from "../../ui/kit";
 import { logEvent } from "../../liveLog";
 import { ConnectedFirmwares } from "../../ui/ConnectedFirmwares";
@@ -314,6 +315,8 @@ export default function ConnectScreen() {
           <Muted>{connection.label}</Muted>
         </Card>
       ) : null}
+
+      <HeadUnitWatch />
 
       <VehicleZone />
 

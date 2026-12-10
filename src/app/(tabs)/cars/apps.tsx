@@ -8,7 +8,6 @@ import { vehicleTitle } from "../../../storage/model";
 import { useStore } from "../../../storage/store";
 import { desktopBridge } from "../../../transport/desktop";
 import { Badge, Body, Button, Card, Field, H2, Muted, Screen, colors } from "../../../ui/kit";
-import { CarWizard } from "../../../ui/CarWizard";
 import { RootPanel } from "../../../ui/RootPanel";
 
 type Found = { ip: string; port: number };
@@ -48,11 +47,11 @@ export default function AppsScreen() {
     if (!bridge || !serial || autoSnapped.current === serial) return;
     autoSnapped.current = serial;
     setSnapBusy(true);
-    void bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: true, deep: true }).then((r) => {
+    void bridge.adb.snapshot({ serial, vin: liveScan?.vin ?? "", withApps: true, deep: true, partitions: false }).then((r) => {
       setSnap(r);
       setSnapBusy(false);
       const d = r.deep;
-      note(r.ok ? `Исходное состояние магнитолы сохранено (приложения: ${r.pulled?.length ?? 0}, системные: ${d?.systemApps.pulled ?? 0}, образы разделов: ${d?.root ? d.partitions.filter((p) => p.sha256).length : "нет root, не сняты"})` : `Снимок магнитолы не получился: ${r.error}`);
+      note(r.ok ? `Исходное состояние магнитолы сохранено (приложения: ${r.pulled?.length ?? 0}, системные: ${d?.systemApps.pulled ?? 0}, образы разделов снимает «Мастер машины» на вкладке 1)` : `Снимок магнитолы не получился: ${r.error}`);
     });
   }, [bridge, serial, liveScan?.vin]);
 
@@ -391,7 +390,7 @@ export default function AppsScreen() {
 
       <H2>Библиотека приложений</H2>
       <Card>
-        <Muted>Файлы скачиваются только с официальных сайтов разработчиков и проверяются. Хранятся в «Документы\AutoFlash\Apps». Поставить можно по Wi‑Fi (если магнитола подключена выше) или отправить по Bluetooth.</Muted>
+        <Muted>Файлы скачиваются только с официальных сайтов разработчиков и проверяются. Хранятся в «Документы\AutoFlash\2 Приложения для магнитолы». Поставить можно по Wi‑Fi (если магнитола подключена выше) или отправить по Bluetooth.</Muted>
         {lib.map((a) => (
           <View key={a.id} style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
             <Body style={{ fontWeight: "700" }}>{a.title}</Body>
@@ -439,7 +438,6 @@ export default function AppsScreen() {
           </>
         ) : null}
       </Card>
-      {serial ? <CarWizard serial={serial} /> : null}
       {serial ? <RootPanel serial={serial} /> : null}
 
       {serial ? (

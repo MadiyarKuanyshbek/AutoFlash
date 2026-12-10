@@ -569,7 +569,7 @@ function snapshotDir(vin) {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
-ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps, deep }) => {
+ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps, deep, partitions }) => {
   if (!SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
   const sh = (cmd, t = 30000) => runAdb(["-s", serial, "shell", ...cmd], t);
   const props = await sh(["getprop"]);
@@ -621,7 +621,8 @@ ipcMain.handle("adb:snapshot", async (_e, { serial, vin, withApps, deep }) => {
   }
   // Глубокая копия: системные приложения производителя и, если у блока есть root, образы разделов.
   let deepInfo = null;
-  if (deep) deepInfo = await deepBackup(serial, dir, stamp, packages, parts.ok ? parts.out : "");
+  // partitions: false — образы разделов не снимаются здесь (их снимает мастер машины, чтобы не копировать дважды)
+  if (deep) deepInfo = await deepBackup(serial, dir, stamp, packages, parts.ok && partitions !== false ? parts.out : "");
   return { ok: true, file, summary, features, packages: packages.length, userApps: userApps.map((x) => x.pkg), pulled, deep: deepInfo };
 });
 
@@ -795,6 +796,10 @@ ipcMain.handle("adb:system-push", async (_e, { serial, remote }) => {
 });
 ipcMain.handle("adb:flash-slot", async (_e, { serial, base, confirm }) => {
   if (!pickedImage || !fs.existsSync(pickedImage)) return { ok: false, error: "Сначала выберите файл образа" };
+  if (!rootTools.SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  const dev = await runAdb(["-s", String(serial), "shell", "getprop", "ro.product.device"], 15000);
+  const fit = require("./ours.cjs").compatible(pickedImage, dev.ok ? dev.out : "");
+  if (!fit.ok) return { ok: false, error: fit.error };
   return rootTools.flashInactiveSlot(runAdb, serial, { image: pickedImage, base: (base === "auto" ? rootTools.guessBase(pickedImage) : null) || String(base && base !== "auto" ? base : "system"), confirm: confirm === true });
 });
 // Навигация для Казахстана (OsmAnd + офлайн-карта) из папки «2 Приложения для магнитолы».
@@ -859,8 +864,18 @@ ipcMain.handle("adb:car-scan", async (_e, { serial }) => {
   if (!r.ok) return r;
   return { ok: true, root: r.info.root, via: r.info.via, slot: r.info.slot, ab: r.info.ab, partitions: r.info.partitions, freeDataMb: r.info.freeDataMb, notes: r.info.notes, model: r.info.model, build: r.info.build, props: r.props, packages: r.packages };
 });
+let carBackupRunning = false;
 ipcMain.handle("adb:car-backup", async (_e, { serial }) => {
   if (!rootTools.SERIAL_RE.test(String(serial))) return { ok: false, error: "Некорректное устройство" };
+  if (carBackupRunning) return { ok: false, error: "Копия уже снимается, дождитесь окончания" };
+  carBackupRunning = true;
+  try {
+    return await carBackup(serial);
+  } finally {
+    carBackupRunning = false;
+  }
+});
+async function carBackup(serial) {
   const r = await carRead(String(serial));
   if (!r.ok) return r;
   if (!r.info.root) return { ok: false, error: "Для снятия образов нужен root. Свойства и список приложений прочитаны без него.", noRoot: true };
@@ -883,7 +898,7 @@ ipcMain.handle("adb:car-backup", async (_e, { serial }) => {
   fs.writeFileSync(path.join(dir, "ПАСПОРТ.txt"), lines.join(String.fromCharCode(13, 10)), "utf8");
   send(images.length ? "Копия готова" : "Копия не снята");
   return { ok: images.length > 0, error: images.length ? undefined : failed.map((f) => `${f.partition}: ${f.error}`).join("; "), dir, images, failed };
-});
+}
 ipcMain.handle("adb:car-saved", async () => {
   const root = carBackupRoot();
   const out = [];

@@ -107,6 +107,11 @@ contextBridge.exposeInMainWorld("autoflash", {
       return () => ipcRenderer.removeListener("library:progress", h);
     },
   },
+  ours: {
+    list: () => ipcRenderer.invoke("ours:list"),
+    verify: (dir) => ipcRenderer.invoke("ours:verify", dir),
+    open: (dir) => ipcRenderer.invoke("ours:open", dir),
+  },
   media: {
     search: (make, model, kind, apiKey) => ipcRenderer.invoke("media:search", { make, model, kind, apiKey }),
     image: (url) => ipcRenderer.invoke("media:image", { url }),

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { analyzeCar, identifyFamily, type Family, type Finding } from "../core/carFamily";
+import { analyzeCar, identifyFamily, safeName, type Family, type Finding } from "../core/carFamily";
 import { desktopBridge } from "../transport/desktop";
+import { RootPanel } from "./RootPanel";
 import { Badge, Body, Button, Card, H2, Muted } from "./kit";
 
 type Scan = { root: boolean; model: string; build: string; slot: string; ab: boolean; family: Family; findings: Finding[]; packages: number };
@@ -14,6 +15,9 @@ const LEVEL: Record<Finding["level"], { tone: "good" | "warn" | "muted" | "accen
   warn: { tone: "warn", label: "Внимание" },
 };
 
+// Копии, уже начатые в этом запуске (машина + сборка): мастер не снимает одно и то же второй раз.
+const autoStarted = new Set<string>();
+
 /** Мастер машины: при подключении сам читает блок, определяет прошивку, показывает, что улучшить, и снимает копию системы. */
 export function CarWizard({ serial }: { serial: string }) {
   const bridge = desktopBridge();
@@ -23,6 +27,8 @@ export function CarWizard({ serial }: { serial: string }) {
   const [progress, setProgress] = useState("");
   const [saved, setSaved] = useState<Saved[]>([]);
   const scanned = useRef<string | null>(null);
+  const [auto, setAuto] = useState(false);
+  const [panel, setPanel] = useState(false);
 
   const refreshSaved = useCallback(async () => {
     if (bridge) setSaved(await bridge.adb.carSaved());
@@ -41,6 +47,15 @@ export function CarWizard({ serial }: { serial: string }) {
       }
       const props = r.props ?? {};
       const pk = r.packages ?? [];
+      const device = props["ro.product.device"] ?? "";
+      const list = await bridge.adb.carSaved();
+      setSaved(list);
+      const key = `${device}|${r.build ?? ""}`;
+      // Есть root и копии этой сборки ещё нет: снимаем её сразу, без нажатия кнопки.
+      if (r.root && !autoStarted.has(key) && !list.some((s) => s.device === safeName(device || r.model || "") && s.build === r.build && s.images.length)) {
+        autoStarted.add(key);
+        setAuto(true);
+      }
       setScan({ root: !!r.root, model: r.model ?? "", build: r.build ?? "", slot: r.slot ?? "", ab: !!r.ab, family: identifyFamily(props), findings: analyzeCar(props, pk, { root: !!r.root }), packages: pk.length });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
@@ -59,14 +74,13 @@ export function CarWizard({ serial }: { serial: string }) {
 
   useEffect(() => (bridge ? bridge.adb.onProgress((p) => setProgress(p.text)) : undefined), [bridge]);
 
-  if (!bridge) return null;
-
-  async function backup() {
+  const backup = useCallback(async () => {
+    if (!bridge) return;
     setBusy("backup");
     setMsg(null);
     setProgress("");
     try {
-      const r = await bridge!.adb.carBackup({ serial });
+      const r = await bridge.adb.carBackup({ serial });
       if (r.ok) {
         const bad = (r.failed ?? []).map((f) => `${f.partition}: ${f.error}`);
         setMsg({ ok: true, text: `Снято и проверено: ${(r.images ?? []).map((i) => i.file).join(", ")}. Папка: ${r.dir}.${bad.length ? " Не снято: " + bad.join("; ") : ""}` });
@@ -77,12 +91,23 @@ export function CarWizard({ serial }: { serial: string }) {
     } finally {
       setBusy(null);
     }
-  }
+  }, [bridge, serial, refreshSaved]);
+
+  useEffect(() => {
+    if (!auto) return;
+    const t = setTimeout(() => {
+      setAuto(false);
+      void backup();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [auto, backup]);
+
+  if (!bridge) return null;
 
   return (
     <Card tone="warn">
       <H2>Машина: мастер</H2>
-      <Muted>Подключённая магнитола читается сама. Ничего не меняется, пока вы не нажмёте кнопку.</Muted>
+      <Muted>Подключённая магнитола читается сама, и при наличии root копия системы снимается сразу. В самой магнитоле ничего не меняется. Не отключайте кабель, пока идёт копия.</Muted>
       {busy === "scan" ? <Badge tone="muted" text="Читаю магнитолу…" /> : null}
       {scan ? (
         <View style={{ gap: 6 }}>
@@ -90,7 +115,7 @@ export function CarWizard({ serial }: { serial: string }) {
           <Muted>{`Модель: ${scan.model || "?"} · сборка: ${scan.build || "?"} · приложений: ${scan.packages}${scan.ab ? ` · слот ${scan.slot || "?"}` : ""}`}</Muted>
           <Badge tone={scan.root ? "good" : "warn"} text={scan.root ? "root есть: образы снимаются" : "root нет: образы снять нельзя"} />
           <Muted>{`Что можно менять: ${scan.family.canChange}`}</Muted>
-          {scan.family.buildFolder ? <Muted>{`Наша готовая сборка: «13 Изменённые (наши)\${scan.family.buildFolder}». Записывается кнопкой «Записать образ» ниже, после копии.`}</Muted> : <Muted>Готовой сборки для этого устройства нет: сначала снимите копию, по ней можно построить новую.</Muted>}
+          {scan.family.buildFolder ? <Muted>{`Наша готовая сборка: папка «13 Изменённые (наши)», машина «${scan.family.buildFolder}». Записывается через «Запись и настройки магнитолы» ниже, после копии.`}</Muted> : <Muted>Готовой сборки для этого устройства нет: сначала снимите копию, по ней можно построить новую.</Muted>}
           <H2>Что можно улучшить</H2>
           {scan.findings.map((f) => (
             <View key={f.id} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
@@ -104,6 +129,8 @@ export function CarWizard({ serial }: { serial: string }) {
       <Button title={busy === "backup" ? "Снимаю копию…" : "Снять копию системы (system, vendor, boot) и сохранить"} disabled={busy !== null || (scan !== null && !scan.root)} onPress={() => void backup()} />
       {busy === "backup" && progress ? <Muted>{progress}</Muted> : null}
       {msg ? <Badge tone={msg.ok ? "good" : "bad"} text={msg.text} /> : null}
+      <Button title={panel ? "Скрыть запись и настройки" : "Запись и настройки магнитолы"} kind="ghost" onPress={() => setPanel((v) => !v)} />
+      {panel ? <RootPanel serial={serial} /> : null}
       <H2>Сохранённые копии</H2>
       {saved.length === 0 ? <Muted>Пока нет. Копия сохраняется в «4 Копии прошивок блоков\Снятые с машины» вместе с паспортом (свойства, список приложений, контрольные суммы).</Muted> : null}
       {saved.slice(0, 8).map((s) => (
