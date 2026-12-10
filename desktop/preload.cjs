@@ -148,6 +148,19 @@ contextBridge.exposeInMainWorld("autoflash", {
     scan: () => ipcRenderer.invoke("bluetooth:scan"),
     setScanForTest: (list) => ipcRenderer.invoke("bluetooth:set-scan-for-test", list),
   },
+  fw: {
+    list: () => ipcRenderer.invoke("fw:list"),
+    add: () => ipcRenderer.invoke("fw:add"),
+    verify: (id) => ipcRenderer.invoke("fw:verify", id),
+    update: (id, patch) => ipcRenderer.invoke("fw:update", { id, patch }),
+    remove: (id) => ipcRenderer.invoke("fw:remove", id),
+    setPickForTest: (file) => ipcRenderer.invoke("fw:set-pick-for-test", file),
+  },
+  comm: {
+    interfaces: () => ipcRenderer.invoke("comm:interfaces"),
+    wifiEnable: (serial) => ipcRenderer.invoke("comm:wifi-enable", { serial }),
+    pair: (address, code) => ipcRenderer.invoke("comm:pair", { address, code }),
+  },
   net: { scan: () => ipcRenderer.invoke("net:scan"), status: () => ipcRenderer.invoke("net:status"), setStatusForTest: (st) => ipcRenderer.invoke("net:set-status-for-test", st) },
   sync: {
     chooseFolder: () => ipcRenderer.invoke("sync:choose-folder"),
@@ -178,6 +191,10 @@ contextBridge.exposeInMainWorld("autoflash", {
     dumpPartition: (opts) => ipcRenderer.invoke("adb:dump-partition", opts),
     carScan: (opts) => ipcRenderer.invoke("adb:car-scan", opts),
     carBackup: (opts) => ipcRenderer.invoke("adb:car-backup", opts),
+    carBuild: (opts) => ipcRenderer.invoke("adb:car-build", opts),
+    carInstall: (opts) => ipcRenderer.invoke("adb:car-install", opts),
+    carSwitch: (opts) => ipcRenderer.invoke("adb:car-switch", opts),
+    carBuilds: (opts) => ipcRenderer.invoke("adb:car-builds", opts),
     carSaved: () => ipcRenderer.invoke("adb:car-saved"),
     carOpen: (dir) => ipcRenderer.invoke("adb:car-open", dir),
     onProgress: (cb) => {

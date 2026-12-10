@@ -25,6 +25,8 @@ export type VehicleScan = {
   dtcs: Dtc[];
   ecus: ScannedEcu[];
   warnings: string[];
+  /** Скан симулятора: значения тестовые, настоящей машины не было. */
+  simulated?: boolean;
 };
 
 /** Известные пары адресов CAN 11 бит: 7E0..7E7 ↔ 7E8..7EF (стандарт OBD-II/UDS) плюс частые адреса производителей. */

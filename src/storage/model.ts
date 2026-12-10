@@ -4,6 +4,7 @@ import type { FileStatus } from "../core/fileStatus";
 import { sanitizeKnowledge, type UserKnowledge } from "../core/knowledge";
 import { isEmptyConfig, sanitizeConfig, type CarConfig } from "../core/carConfig";
 import type { VehicleScan } from "../core/scanner";
+import { sanitizeProfiles, type VehicleProfile } from "../core/profiles";
 import { resolveModelYear } from "../core/vin";
 
 /** Снимок настроек автомобиля при подключении: способ связи, адаптер и значения настроек блоков (кодирование). */
@@ -86,7 +87,14 @@ export type FileLogEntry = {
   note?: string;
 };
 
+/** Событие связи и диагностики: подключения, определения машины, проверки совместимости. */
+export type DiagEntry = { id: string; at: number; kind: "connect" | "identify" | "compat" | "file"; text: string; simulated?: boolean };
+export const MAX_DIAG = 500;
+
 export type AppData = {
+  /** Профили автомобилей (заполняются вручную и из подключений). */
+  profiles: VehicleProfile[];
+  diag: DiagEntry[];
   settings: Settings;
   /** Загруженные и созданные пакеты прошивки (сырой JSON; проверяются при чтении). */
   packages: unknown[];
@@ -138,7 +146,7 @@ export type SyncConfig = {
   host?: { enabled: boolean; token: string; port: number };
 };
 
-export const EMPTY_DATA: AppData = { settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {}, knowledge: [], fileMarks: {}, fileMeta: {}, stamps: {}, notes: [], foundLinks: {}, bg: { search: true, bluetooth: true, intervalMin: 30 }, sync: { mode: "off", device: "" } };
+export const EMPTY_DATA: AppData = { profiles: [], diag: [], settings: DEFAULT_SETTINGS, packages: [], installs: [], vehicles: [], media: {}, queue: [], coding: [], headUnits: [], fileLog: [], sourceRatings: {}, carConfigs: {}, knowledge: [], fileMarks: {}, fileMeta: {}, stamps: {}, notes: [], foundLinks: {}, bg: { search: true, bluetooth: true, intervalMin: 30 }, sync: { mode: "off", device: "" } };
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -165,6 +173,8 @@ export function sanitizeData(raw: unknown): AppData {
     installs: arr<InstallRecord>(r.installs),
     vehicles: arr<VehicleRec>(r.vehicles).map((v) => ({ ...v, scans: Array.isArray(v.scans) ? v.scans : [], snapshots: Array.isArray(v.snapshots) ? v.snapshots : [] })),
     media,
+    profiles: sanitizeProfiles(r.profiles),
+    diag: arr<DiagEntry>(r.diag).filter((d) => typeof d.text === "string" && typeof d.at === "number").slice(-MAX_DIAG),
     queue: arr<QueueItem>(r.queue).filter((q) => typeof q.carId === "string" && typeof q.fileName === "string"),
     fileLog: arr<FileLogEntry>(r.fileLog).filter((f) => typeof f.name === "string" && typeof f.action === "string"),
     sourceRatings: ((o) => {
@@ -237,5 +247,6 @@ export function vehicleTitle(scan: VehicleScan): string {
   const make = o?.make ?? i?.make ?? "Автомобиль";
   const model = o?.model ?? "";
   const year = resolveModelYear(i, o);
-  return [make, model, year ? `(${year})` : ""].filter(Boolean).join(" ");
+  const title = [make, model, year ? `(${year})` : ""].filter(Boolean).join(" ");
+  return scan.simulated ? `${title} · SIMULATED` : title;
 }

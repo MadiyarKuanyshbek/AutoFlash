@@ -230,7 +230,7 @@ async function run(win, outDir, app) {
 
     // ── Меню слева: два пункта по порядку ──
     const nav = await js(`(() => {
-      const names = ['1. Подключение и прошивки', '2. Экран магнитолы', '3. Поиск файлов', '4. История работ'];
+      const names = ['1. Подключение и прошивки', '2. Экран магнитолы', '3. Поиск файлов', '4. История работ', '5. Центр связи'];
       return names.map(n => {
         const el = [...document.querySelectorAll('div,span')].filter(e => e.textContent.trim() === n && e.children.length === 0)[0];
         if (!el) return null;
@@ -238,7 +238,7 @@ async function run(win, outDir, app) {
         return { x: Math.round(r.x), y: Math.round(r.y) };
       });
     })()`);
-    step("меню слева вертикально: подключение и прошивки, экран, поиск файлов, история", nav.every(Boolean) && nav.every((p) => p.x < 300) && nav[1].y > nav[0].y && nav[2].y > nav[1].y && nav[3].y > nav[2].y, JSON.stringify(nav));
+    step("меню слева вертикально: подключение и прошивки, экран, поиск файлов, история", nav.every(Boolean) && nav.every((p) => p.x < 300) && nav[1].y > nav[0].y && nav[2].y > nav[1].y && nav[3].y > nav[2].y && nav[4].y > nav[3].y, JSON.stringify(nav));
     const menuText = await text();
     step("вкладок «Клиенты» и «Настройки» нет", !menuText.includes("Клиенты и заказы") && !menuText.split(String.fromCharCode(10)).map((t) => t.trim()).includes("Настройки"));
 
@@ -1045,7 +1045,7 @@ async function run(win, outDir, app) {
     await sleep(600);
     // ── Пятая вкладка ──
     step("вкладка 5: пункт «5. История работ» в меню", (await text()).includes("4. История работ"));
-    step("вкладка 5: открыта, написано «История сделанных работ»", await goTo("4. История работ", "history") && await waitText("История сделанных работ", 4000) && (await text()).includes("Здесь пока ничего нет"));
+    step("вкладка 5: открыта, написано «История сделанных работ»", await goTo("4. История работ", "history") && await waitText("История сделанных работ", 4000) && (await text()).includes("Diagnostic History") && (await text()).includes("Определён автомобиль"));
     await goTo("3. Поиск файлов", "files");
     await sleep(500);
     // ── Центр проверки ──

@@ -1,4 +1,29 @@
 // Мост настольного приложения (desktop/preload.cjs). В браузере и на телефоне его нет.
+import type { NetInterface } from "../core/comm";
+import type { Confirmation, FirmwareTarget } from "../core/compat";
+
+export type FirmwareEntry = {
+  id: string;
+  name: string;
+  title: string;
+  size: number;
+  sha256: string;
+  addedAt: number;
+  format: string;
+  formatLabel: string;
+  archive: { entries: number; listing: string[]; problems: string[] };
+  integrity: { status: "ok" | "failed" | "not_checked"; detail: string };
+  signature: { status: string; note: string };
+  metadata: Record<string, unknown>;
+  warnings: string[];
+  version: string;
+  packageId: string;
+  target: FirmwareTarget;
+  confirmed: Confirmation[];
+  history: { at: number; what: string }[];
+  missing?: boolean;
+};
+
 export type MediaItem = { url: string; title: string; source: string; license: string; author: string; page: string; via: "commons" | "brave" | "store" };
 export type DiscoveryStatus = {
   ok: boolean; enabled: boolean; paused: boolean; online: boolean; makesInRegistry: number; modelsInRegistry: number; makesEnrolled: number; modelsEnrolled: number;
@@ -25,6 +50,8 @@ export type DiscoveryItem = {
   readiness?: { level: "ready" | "checking" | "link" | "problem"; label: string; rank: number }; purpose?: string; warranty?: "official" | "modified" | "unknown";
 };
 export type OurBuild = { car: string; version: string; dir: string; images: { file: string; bytes: number; unchanged: boolean; hasSum: boolean }[]; about: string[] };
+
+export type CarBuild = { dir: string; name: string; installed: boolean; changes: string[]; skipped: string[] };
 
 export type RootProbe = {
   ok: boolean; error?: string; root?: boolean; via?: string | null; model?: string; build?: string; type?: string; tags?: string; debuggable?: boolean; adbSecure?: string | null;
@@ -161,6 +188,19 @@ export type DesktopBridge = {
     open(make?: string, model?: string): Promise<boolean>;
     onProgress(cb: (p: { done: number; total: number; text: string }) => void): () => void;
   };
+  fw: {
+    list(): Promise<FirmwareEntry[]>;
+    add(): Promise<{ ok: boolean; added?: number; duplicates?: number; error?: string }>;
+    verify(id: string): Promise<{ ok: boolean; error?: string; item?: FirmwareEntry }>;
+    update(id: string, patch: { title?: string; version?: string; packageId?: string; target?: FirmwareTarget; confirm?: { hardwareNumber: string; softwareNumber: string } }): Promise<{ ok: boolean; error?: string; item?: FirmwareEntry }>;
+    remove(id: string): Promise<{ ok: boolean; error?: string }>;
+    setPickForTest(file: string): Promise<boolean>;
+  };
+  comm: {
+    interfaces(): Promise<NetInterface[]>;
+    wifiEnable(serial: string): Promise<{ ok: boolean; error?: string; address?: string }>;
+    pair(address: string, code: string): Promise<{ ok: boolean; error?: string }>;
+  };
   ours: {
     list(): Promise<OurBuild[]>;
     verify(dir: string): Promise<{ ok: boolean; error?: string; checked?: number }>;
@@ -223,6 +263,10 @@ export type DesktopBridge = {
     dumpPartition(opts: { serial: string; name?: string }): Promise<{ ok: boolean; error?: string; file?: string; partition?: string; bytes?: number; sha256?: string; model?: string; build?: string }>;
     carScan(opts: { serial: string }): Promise<{ ok: boolean; error?: string; root?: boolean; via?: string | null; slot?: string; ab?: boolean; partitions?: string[]; freeDataMb?: number | null; notes?: string[]; model?: string; build?: string; props?: Record<string, string>; packages?: string[] }>;
     carBackup(opts: { serial: string }): Promise<{ ok: boolean; error?: string; noRoot?: boolean; dir?: string; images?: { partition: string; file: string; bytes: number; sha256: string }[]; failed?: { partition: string; error: string }[] }>;
+    carBuild(opts: { backupDir: string }): Promise<{ ok: boolean; error?: string; dir?: string; added?: string[]; skipped?: string[] }>;
+    carInstall(opts: { serial: string; dir: string; confirm: boolean }): Promise<{ ok: boolean; error?: string; written?: string[] }>;
+    carSwitch(opts: { serial: string; dir: string; which: "new" | "old" }): Promise<{ ok: boolean; error?: string; slot?: number }>;
+    carBuilds(opts: { device: string }): Promise<CarBuild[]>;
     carSaved(): Promise<{ dir: string; device: string; at: string; model?: string; build?: string; images: string[] }[]>;
     carOpen(dir?: string): Promise<boolean>;
     onProgress(cb: (p: { text: string }) => void): () => void;

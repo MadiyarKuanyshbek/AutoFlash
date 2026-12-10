@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { analyzeCar, identifyFamily, safeName, type Family, type Finding } from "../core/carFamily";
-import { desktopBridge } from "../transport/desktop";
+import { desktopBridge, type CarBuild } from "../transport/desktop";
 import { RootPanel } from "./RootPanel";
 import { Badge, Body, Button, Card, H2, Muted } from "./kit";
 
-type Scan = { root: boolean; model: string; build: string; slot: string; ab: boolean; family: Family; findings: Finding[]; packages: number };
+type Scan = { device: string; root: boolean; model: string; build: string; slot: string; ab: boolean; family: Family; findings: Finding[]; packages: number };
 type Saved = { dir: string; device: string; at: string; model?: string; build?: string; images: string[] };
 
 const LEVEL: Record<Finding["level"], { tone: "good" | "warn" | "muted" | "accent"; label: string }> = {
@@ -29,6 +29,16 @@ export function CarWizard({ serial }: { serial: string }) {
   const scanned = useRef<string | null>(null);
   const [auto, setAuto] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [builds, setBuilds] = useState<CarBuild[]>([]);
+  const [job, setJob] = useState<string | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const t = setInterval(() => setMinutes(Math.floor((Date.now() - start) / 60000)), 15000);
+    return () => clearInterval(t);
+  }, []);
 
   const refreshSaved = useCallback(async () => {
     if (bridge) setSaved(await bridge.adb.carSaved());
@@ -56,7 +66,8 @@ export function CarWizard({ serial }: { serial: string }) {
         autoStarted.add(key);
         setAuto(true);
       }
-      setScan({ root: !!r.root, model: r.model ?? "", build: r.build ?? "", slot: r.slot ?? "", ab: !!r.ab, family: identifyFamily(props), findings: analyzeCar(props, pk, { root: !!r.root }), packages: pk.length });
+      setBuilds(await bridge.adb.carBuilds({ device }));
+      setScan({ device, root: !!r.root, model: r.model ?? "", build: r.build ?? "", slot: r.slot ?? "", ab: !!r.ab, family: identifyFamily(props), findings: analyzeCar(props, pk, { root: !!r.root }), packages: pk.length });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -104,6 +115,27 @@ export function CarWizard({ serial }: { serial: string }) {
 
   if (!bridge) return null;
 
+  const locked = busy !== null || job !== null;
+  // Для сборки берётся самая ранняя копия этой же прошивки: это состояние машины до наших работ.
+  const base = scan ? [...saved].reverse().find((s) => s.device === safeName(scan.device || scan.model) && s.build === scan.build && s.images.some((i) => i.startsWith("system"))) : undefined;
+
+  /** Долгая работа с машиной: пока идёт, остальные кнопки выключены, этапы видны на экране. */
+  async function work(name: string, fn: () => Promise<{ ok: boolean; error?: string }>, done: string) {
+    setJob(name);
+    setArmed(null);
+    setMsg(null);
+    setProgress("");
+    try {
+      const r = await fn();
+      setMsg({ ok: r.ok, text: r.ok ? done : (r.error ?? "Не получилось") });
+      if (scan) setBuilds(await bridge!.adb.carBuilds({ device: scan.device }));
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setJob(null);
+    }
+  }
+
   return (
     <Card tone="warn">
       <H2>Машина: мастер</H2>
@@ -125,9 +157,40 @@ export function CarWizard({ serial }: { serial: string }) {
           ))}
         </View>
       ) : null}
-      <Button title="Прочитать магнитолу заново" kind="ghost" disabled={busy !== null} onPress={() => void doScan()} />
-      <Button title={busy === "backup" ? "Снимаю копию…" : "Снять копию системы (system, vendor, boot) и сохранить"} disabled={busy !== null || (scan !== null && !scan.root)} onPress={() => void backup()} />
-      {busy === "backup" && progress ? <Muted>{progress}</Muted> : null}
+      <Button title="Прочитать магнитолу заново" kind="ghost" disabled={locked} onPress={() => void doScan()} />
+      <Button title={busy === "backup" ? "Снимаю копию…" : "Снять копию системы (system, vendor, boot) и сохранить"} disabled={locked || (scan !== null && !scan.root)} onPress={() => void backup()} />
+      {(busy === "backup" || job) && progress ? <Muted>{progress}</Muted> : null}
+      {scan ? (
+        <View style={{ gap: 8 }}>
+          <H2>{`Новая прошивка за один визит${minutes ? ` · прошло ${minutes} мин` : ""}`}</H2>
+          <Muted>{`1. Копия старой прошивки: ${base ? "есть, можно собирать" : scan.root ? "ещё не снята" : "без root снять нельзя"}.`}</Muted>
+          <Muted>2. Новая прошивка собирается из копии именно этой машины: русский язык, время Казахстана, RuStore, NewPipe.</Muted>
+          <Button title={job === "build" ? "Собираю…" : "Сделать новую прошивку из копии"} disabled={locked || !base} onPress={() => void work("build", () => bridge.adb.carBuild({ backupDir: base!.dir }), "Новая прошивка собрана и проверена. Теперь её можно установить.")} />
+          <Muted>3. Установка идёт в свободный слот: старая прошивка не стирается, откат это переключение обратно.</Muted>
+          {builds.map((b) => (
+            <View key={b.dir} style={{ gap: 6, paddingTop: 6 }}>
+              <Body style={{ fontWeight: "800" }}>{b.name}</Body>
+              <Muted>{[...(b.changes ?? []), ...(b.skipped ?? []).map((s) => `не добавлено ${s}`)].join("; ")}</Muted>
+              {armed === b.dir ? (
+                <>
+                  <Badge tone="warn" text="Будет перезаписан свободный слот этой магнитолы. Зажигание включено, кабель и питание не отключать." />
+                  <Button title="Да, установить" disabled={locked} onPress={() => void work("install", () => bridge.adb.carInstall({ serial, dir: b.dir, confirm: true }), "Записано и проверено. Старая прошивка пока активна: нажмите «Включить новую».")} />
+                  <Button title="Отмена" kind="ghost" onPress={() => setArmed(null)} />
+                </>
+              ) : (
+                <Button title={job === "install" ? "Устанавливаю…" : b.installed ? "Установить заново" : "Установить в машину"} disabled={locked} onPress={() => setArmed(b.dir)} />
+              )}
+              {b.installed ? (
+                <>
+                  <Button title="Включить новую и перезагрузить" disabled={locked} onPress={() => void work("switch", () => bridge.adb.carSwitch({ serial, dir: b.dir, which: "new" }), "Переключено на новую, магнитола перезагружается. Дождитесь запуска и проверьте.")} />
+                  <Button title="Откатить на старую прошивку" kind="ghost" disabled={locked} onPress={() => void work("switch", () => bridge.adb.carSwitch({ serial, dir: b.dir, which: "old" }), "Возвращена старая прошивка, магнитола перезагружается.")} />
+                  <Muted>Откат кнопкой работает, пока магнитола загружается и видна по кабелю или Wi‑Fi. Если новая система не запустится совсем, нужен загрузчик (SP Flash Tool, MTKclient).</Muted>
+                </>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
       {msg ? <Badge tone={msg.ok ? "good" : "bad"} text={msg.text} /> : null}
       <Button title={panel ? "Скрыть запись и настройки" : "Запись и настройки магнитолы"} kind="ghost" onPress={() => setPanel((v) => !v)} />
       {panel ? <RootPanel serial={serial} /> : null}

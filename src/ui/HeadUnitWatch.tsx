@@ -4,7 +4,7 @@ import { desktopBridge } from "../transport/desktop";
 import { CarWizard } from "./CarWizard";
 import { Body, Card, Muted } from "./kit";
 
-/** Следит за подключением магнитолы (USB-кабель или уже подключённая по Wi‑Fi) и сразу открывает мастер машины. */
+/** Следит за подключением магнитолы (USB-кабель или Wi‑Fi в той же сети) и сразу открывает мастер машины. */
 export function HeadUnitWatch() {
   const bridge = desktopBridge();
   const [devices, setDevices] = useState<AdbDevice[]>([]);
@@ -13,12 +13,19 @@ export function HeadUnitWatch() {
     if (!bridge) return;
     let alive = true;
     let busy = false;
+    let lastScan = 0;
     const poll = async () => {
       if (busy) return;
       busy = true;
       try {
         const list = parseDevices((await bridge.adb.run({ op: "devices" })).out).filter((d) => !d.id.startsWith("emulator"));
         if (alive) setDevices((old) => (JSON.stringify(old) === JSON.stringify(list) ? old : list));
+        // Кабеля нет: раз в полминуты ищем магнитолу в той же сети Wi‑Fi и подключаемся сами.
+        if (!list.length && Date.now() - lastScan > 30000) {
+          lastScan = Date.now();
+          const found = ((await bridge.net.scan()) ?? []).filter((d) => d.port === 5555);
+          if (found.length === 1 && alive) await bridge.adb.run({ op: "connect", address: `${found[0].ip}:${found[0].port}` });
+        }
       } catch {
         // adb не ответил: попробуем в следующий раз
       } finally {

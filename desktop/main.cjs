@@ -840,7 +840,7 @@ ipcMain.handle("adb:dump-partition", async (_e, { serial, name }) => {
   return rootTools.dumpPartition(runAdb, String(serial), { name: String(name || "system"), outDir: dir });
 });
 // ───────────── Мастер машины: скан (только чтение) и копия системы в «4 Копии прошивок блоков» ─────────────
-const CAR_BACKUP_PARTS = ["system", "vendor", "boot"];
+const CAR_BACKUP_PARTS = ["system", "vendor", "boot", "kernel", "dtb", "dtbo"];
 function carBackupRoot() {
   return path.join(lib.dirFor("fwBackups"), "Снятые с машины");
 }
@@ -886,19 +886,157 @@ async function carBackup(serial) {
   const send = (text) => win?.webContents.send("adb:progress", { text });
   const images = [];
   const failed = [];
-  for (const part of CAR_BACKUP_PARTS) {
+  const have = r.info.partitions;
+  for (const part of CAR_BACKUP_PARTS.filter((p) => p === "system" || have.includes(p) || have.includes(p + r.info.slot))) {
     send(`Раздел ${part}: начинаю`);
     const d = await rootTools.dumpPartition(runAdb, String(serial), { name: part, outDir: dir, onStep: (t) => send(`${part}: ${t}`) });
     if (d.ok) images.push({ partition: d.partition, file: path.basename(d.file), bytes: d.bytes, sha256: d.sha256 });
     else failed.push({ partition: part, error: d.error });
   }
-  const passport = { at: new Date().toISOString(), device, model: r.info.model, build: r.info.build, slot: r.info.slot, props: r.props, packages: r.packages, images, failed };
+  const passport = { at: new Date().toISOString(), device, model: r.info.model, build: r.info.build, slot: r.info.slot, partitions: have, props: r.props, packages: r.packages, images, failed };
   fs.writeFileSync(path.join(dir, "ПАСПОРТ.json"), JSON.stringify(passport, null, 2), "utf8");
   const lines = [`Машина: ${r.info.model || device}`, `Устройство: ${device}`, `Сборка: ${r.info.build}`, `Снято: ${passport.at}`, "", "Образы:", ...images.map((i) => `  ${i.file}  ${i.bytes} байт  sha256 ${i.sha256}`), ...failed.map((f) => `  НЕ СНЯТ ${f.partition}: ${f.error}`)];
   fs.writeFileSync(path.join(dir, "ПАСПОРТ.txt"), lines.join(String.fromCharCode(13, 10)), "utf8");
   send(images.length ? "Копия готова" : "Копия не снята");
   return { ok: images.length > 0, error: images.length ? undefined : failed.map((f) => `${f.partition}: ${f.error}`).join("; "), dir, images, failed };
 }
+// ───── Каталог прошивок (офлайн) и беспроводное подключение ─────
+const wireless = require("./wireless.cjs");
+const fwCatalog = require("./fwlib.cjs").create({
+  root: () => path.join(lib.rootDir(), "14 Каталог прошивок"),
+  analyzeDeep: analyzerModule.analyzeDeep,
+  sha256File: analyzerModule.sha256File,
+  find7z: require("./ghpackage.cjs").find7z,
+  safeName: libraryModule.safeName,
+});
+let fwPickForTest = null;
+ipcMain.handle("fw:set-pick-for-test", (_e, file) => {
+  if (!SELFTEST) return false;
+  fwPickForTest = String(file);
+  return true;
+});
+ipcMain.handle("fw:list", () => fwCatalog.list());
+ipcMain.handle("fw:add", async () => {
+  let files = [];
+  if (SELFTEST && fwPickForTest) {
+    files = [fwPickForTest];
+    fwPickForTest = null;
+  } else {
+    const r = await dialog.showOpenDialog(win, { title: "Файлы прошивок для каталога", properties: ["openFile", "multiSelections"] });
+    if (r.canceled) return { ok: false, error: "Файл не выбран" };
+    files = r.filePaths;
+  }
+  const results = [];
+  for (const f of files) {
+    try {
+      results.push(await fwCatalog.add(f));
+    } catch (e) {
+      results.push({ ok: false, error: `${path.basename(f)}: ${e.message}` });
+    }
+  }
+  const added = results.filter((x) => x.ok && !x.duplicate).length;
+  const errors = results.filter((x) => !x.ok).map((x) => x.error);
+  const dup = results.filter((x) => x.duplicate).length;
+  return { ok: added + dup > 0, added, duplicates: dup, error: errors.join("; ") || undefined };
+});
+ipcMain.handle("fw:verify", (_e, id) => fwCatalog.verify(String(id)));
+ipcMain.handle("fw:update", (_e, { id, patch }) => fwCatalog.update(String(id), patch));
+ipcMain.handle("fw:remove", (_e, id) => fwCatalog.remove(String(id), (dir) => shell.trashItem(dir)));
+ipcMain.handle("comm:interfaces", () => wireless.interfaces());
+ipcMain.handle("comm:wifi-enable", (_e, { serial }) => wireless.enableWifi(runAdb, String(serial)));
+ipcMain.handle("comm:pair", (_e, { address, code }) => wireless.pair(runAdb, address, code));
+
+/** Рабочие папки разбора прошивок, оставшиеся после прерванной работы (бывают по гигабайту). */
+function sweepTemp() {
+  const old = Date.now() - 24 * 3600 * 1000;
+  try {
+    for (const n of fs.readdirSync(app.getPath("temp"))) {
+      if (!/^af(-lab-|-treat-|-build-|_build_)/.test(n)) continue;
+      const p = path.join(app.getPath("temp"), n);
+      if (fs.statSync(p).mtimeMs < old) fs.promises.rm(p, { recursive: true, force: true }).catch(() => undefined);
+    }
+  } catch {
+    // временная папка недоступна: не мешаем запуску
+  }
+}
+
+// ───── Новая прошивка из копии этой машины, установка в свободный слот и откат ─────
+const carFlow = require("./carflow.cjs");
+const oursRoot = () => path.join(lib.rootDir(), require("./ours.cjs").FOLDER);
+const buildKeysDir = () => path.join(process.env.LOCALAPPDATA || app.getPath("userData"), "AutoFlash-tools", "keys");
+const BUILD_APPS = [
+  { name: "RuStore", package: "ru.vk.store", sha256: "5a972c53031a4e7c3cca1095cf70eed53df9c83c414492020d59cabc227812fa" },
+  { name: "NewPipe", package: "org.schabi.newpipe", sha256: "0ab2b9b5103bd3173cb4540f9a2fe660d93a44ac17254e7d13b26d1d8f012192" },
+];
+const carProgress = (text) => win?.webContents.send("adb:progress", { text });
+const inside = (root, p) => path.resolve(String(p || "")).startsWith(path.resolve(root) + path.sep);
+let carJobRunning = false;
+async function oneCarJob(fn) {
+  if (carJobRunning || carBackupRunning) return { ok: false, error: "Идёт другая работа с машиной, дождитесь окончания" };
+  carJobRunning = true;
+  try {
+    return await fn();
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    carJobRunning = false;
+  }
+}
+ipcMain.handle("adb:car-build", (_e, { backupDir }) =>
+  oneCarJob(async () => {
+    if (!inside(carBackupRoot(), backupDir)) return { ok: false, error: "Копия не найдена" };
+    const passport = JSON.parse(fs.readFileSync(path.join(backupDir, "ПАСПОРТ.json"), "utf8"));
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const out = path.join(oursRoot(), `${safeDirName(passport.device)} (из копии машины)`, `${stamp} Русский язык, время Казахстана, приложения`);
+    const keys = buildKeysDir();
+    const job = {
+      backup: backupDir,
+      out,
+      e2fs: path.join(process.env.LOCALAPPDATA || "", "AutoFlash-tools", "e2fs"),
+      verity_key: path.join(keys, "verity_key"),
+      verity_pk8: path.join(keys, "verity.pk8"),
+      apps: BUILD_APPS.map((a) => ({ ...a, src: path.join(appsDir(), "Для сборки", `${a.name}.apk`) })),
+    };
+    // Python не читает файлы из архива приложения: кладём сценарий во временную папку.
+    const tmp = fs.mkdtempSync(path.join(app.getPath("temp"), "af-build-"));
+    fs.writeFileSync(path.join(tmp, "auto_build.py"), fs.readFileSync(path.join(__dirname, "auto_build.py")));
+    fs.writeFileSync(path.join(tmp, "job.json"), JSON.stringify(job), "utf8");
+    return await new Promise((resolve) => {
+      let buf = "";
+      let result = null;
+      const child = spawn("python", ["-X", "utf8", path.join(tmp, "auto_build.py"), path.join(tmp, "job.json")], { windowsHide: true, cwd: tmp });
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (d) => {
+        buf += d;
+        const lines = buf.split(String.fromCharCode(10));
+        buf = lines.pop();
+        for (const l of lines) {
+          if (l.startsWith("STEP ")) carProgress(l.slice(5).trim());
+          if (l.startsWith("RESULT ")) result = JSON.parse(l.slice(7));
+        }
+      });
+      const done = (r) => {
+        fs.rmSync(tmp, { recursive: true, force: true });
+        resolve(r);
+      };
+      child.on("error", () => done({ ok: false, error: "Не найден Python: он нужен для сборки прошивки" }));
+      child.on("close", () => done(result ? { ...result, dir: out } : { ok: false, error: "Сборщик завершился без результата" }));
+    });
+  }),
+);
+ipcMain.handle("adb:car-install", (_e, { serial, dir, confirm }) => oneCarJob(async () => (rootTools.SERIAL_RE.test(String(serial)) && inside(oursRoot(), dir) ? carFlow.install(runAdb, String(serial), dir, { confirm: confirm === true, onStep: carProgress }) : { ok: false, error: "Некорректный запрос" })));
+ipcMain.handle("adb:car-switch", (_e, { serial, dir, which }) => oneCarJob(async () => (rootTools.SERIAL_RE.test(String(serial)) && inside(oursRoot(), dir) && (which === "new" || which === "old") ? carFlow.switchTo(runAdb, String(serial), dir, which) : { ok: false, error: "Некорректный запрос" })));
+/** Сборки из копий для этой модели: чтобы после переподключения можно было продолжить или откатиться. */
+ipcMain.handle("adb:car-builds", (_e, { device }) => {
+  const out = [];
+  for (const b of require("./ours.cjs").listBuilds(lib.rootDir())) {
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(b.dir, "СБОРКА.json"), "utf8"));
+      if (info.device === String(device || "").toLowerCase()) out.push({ dir: b.dir, name: b.version, installed: fs.existsSync(path.join(b.dir, "УСТАНОВКА.json")), changes: info.changes, skipped: info.skipped });
+    } catch {}
+  }
+  return out;
+});
 ipcMain.handle("adb:car-saved", async () => {
   const root = carBackupRoot();
   const out = [];
@@ -2176,6 +2314,7 @@ if (!gotLock) {
 }
 
 app.whenReady().then(() => {
+  sweepTemp();
   if (!gotLock) return;
   try {
     lib.migrate();

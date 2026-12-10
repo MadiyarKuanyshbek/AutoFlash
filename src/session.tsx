@@ -8,6 +8,7 @@ import { DEMO_PACKAGES } from "./core/sim/demoPackage";
 import { SimulatedAdapter } from "./core/sim/simulator";
 import { DEMO_VEHICLES } from "./core/sim/vehicles";
 import type { Transport } from "./core/transport";
+import { vehicleTitle } from "./storage/model";
 import { useStore } from "./storage/store";
 
 export type ConnectionState =
@@ -130,6 +131,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await elm?.close().catch(() => undefined);
   }, []);
 
+  const { addDiag } = store;
   const connect = useCallback(
     async (transport: Transport) => {
       await disconnect();
@@ -157,16 +159,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         labelRef.current = transport.label;
         setElmState(elm);
         setConnection({ status: "ready", label: transport.label, kind: transport.kind });
+        addDiag({ kind: "connect", text: `Подключение: ${transport.label}`, simulated: transport.kind === "demo" });
         // Сразу определяем автомобиль: пользователю не нужно ничего нажимать.
         void runScanRef.current();
         return true;
       } catch (e) {
         await elm.close().catch(() => undefined);
-        if (seq === connectSeq.current) setConnection({ status: "error", message: e instanceof Error ? e.message : "Не удалось подключиться" });
+        const message = e instanceof Error ? e.message : "Не удалось подключиться";
+        if (seq === connectSeq.current) {
+          setConnection({ status: "error", message });
+          addDiag({ kind: "connect", text: `Не удалось подключиться (${transport.label}): ${message}`, simulated: transport.kind === "demo" });
+        }
         return false;
       }
     },
-    [disconnect],
+    [disconnect, addDiag],
   );
 
   const connectDemo = useCallback(
@@ -214,7 +221,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const result = await scanVehicle(elm, { online: store.data.settings.onlineVin !== false, onProgress: (step, fraction) => setProgress({ step, fraction }) });
       if (elmRef.current !== elm) return null; // отключились во время определения: старый результат не показываем
+      if (kindRef.current === "demo") result.simulated = true;
       store.saveScan(result);
+      store.addDiag({ kind: "identify", text: `Определён автомобиль: ${vehicleTitle(result)}, блоков ${result.ecus.length}, кодов ошибок ${result.dtcs.length}`, simulated: result.simulated });
       // Снимок настроек снимается до того, как результат станет виден: пока адаптер занят этим, другие операции не стартуют.
       await takeSnapshot(elm, result);
       if (elmRef.current !== elm) return null;

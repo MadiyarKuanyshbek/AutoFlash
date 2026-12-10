@@ -86,6 +86,14 @@ const TARGETS = [
   { car: /^Changan Hunter Plus$/i, version: /./, device: "spm8666p2_64_car" },
 ];
 function compatible(image, device) {
+  // Сборка из копии машины сама говорит, для какого устройства она сделана.
+  try {
+    const info = JSON.parse(fs.readFileSync(path.join(path.dirname(String(image)), "СБОРКА.json"), "utf8"));
+    const have = String(device || "").trim().toLowerCase();
+    return have === info.device ? { ok: true, known: true } : { ok: false, known: true, error: `Этот образ сделан для «${info.device}», а подключена «${have || "не определена"}». Запись отменена.` };
+  } catch {
+    // обычная сборка по таблице ниже
+  }
   const parts = path.resolve(String(image)).split(path.sep);
   const i = parts.lastIndexOf(FOLDER);
   if (i < 0 || parts.length < i + 4) return { ok: true, known: false };

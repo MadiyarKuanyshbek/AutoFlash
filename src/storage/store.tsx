@@ -9,7 +9,8 @@ import type { VehicleScan } from "../core/scanner";
 import { desktopBridge } from "../transport/desktop";
 import { parsePackage } from "../core/package";
 import { parseCodingPackage } from "../core/coding";
-import { EMPTY_DATA, newId, sanitizeData, vehicleTitle, type AppData, type CarMedia, type CodingRecord, type FileLogEntry, type HeadUnitSnapshot, type InstallRecord, type QueueItem, type FileMeta, type SyncConfig, type VehicleSnapshot, type Settings, type VehicleRec } from "./model";
+import { EMPTY_DATA, newId, sanitizeData, vehicleTitle, type AppData, type CarMedia, type CodingRecord, type FileLogEntry, type HeadUnitSnapshot, type InstallRecord, type QueueItem, type FileMeta, type SyncConfig, type VehicleSnapshot, type Settings, type VehicleRec, type DiagEntry, MAX_DIAG } from "./model";
+import type { VehicleProfile } from "../core/profiles";
 
 const KEY = "autoflash.v1";
 const MAX_SCANS_PER_VEHICLE = 20;
@@ -36,6 +37,10 @@ type Store = {
   /** Запоминает данные магнитолы. */
   saveHeadUnit(snap: Omit<HeadUnitSnapshot, "id" | "at">): void;
   removeVehicle(id: string): void;
+  saveProfile(profile: VehicleProfile): void;
+  removeProfile(id: string): void;
+  /** Запись в историю диагностики. */
+  addDiag(entry: Omit<DiagEntry, "id" | "at">): void;
   /** Добавляет запись в журнал файлов (что откуда, для какой машины, что сделано). */
   addFileLog(entry: Omit<FileLogEntry, "id" | "at">): void;
   /** Запоминает оценку источника по домену (хороший или плохой); null снимает оценку. */
@@ -153,6 +158,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       saveHeadUnit(snap) {
         mutate((d) => ({ ...d, headUnits: [{ id: newId(), at: Date.now(), ...snap }, ...d.headUnits].slice(0, 30) }));
+      },
+      saveProfile(profile) {
+        mutate((d) => ({ ...d, profiles: [...d.profiles.filter((p) => p.id !== profile.id), { ...profile, updatedAt: Date.now() }] }));
+      },
+      removeProfile(id) {
+        mutate((d) => ({ ...d, profiles: d.profiles.filter((p) => p.id !== id) }));
+      },
+      addDiag(entry) {
+        mutate((d) => ({ ...d, diag: [...d.diag, { ...entry, id: newId(), at: Date.now() }].slice(-MAX_DIAG) }));
       },
       addFileLog(entry) {
         mutate((d) => ({ ...d, fileLog: [{ id: newId(), at: Date.now(), ...entry }, ...d.fileLog].slice(0, 500) }));

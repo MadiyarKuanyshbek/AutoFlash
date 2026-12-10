@@ -1,5 +1,6 @@
 import { Tabs, router } from "expo-router";
-import { Text, useWindowDimensions } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
+import { useSession } from "../../session";
 import { colors } from "../../ui/kit";
 
 const icon = (glyph: string) =>
@@ -14,14 +15,23 @@ const SCREENS = [
   { name: "interface", title: "Экран магнитолы", step: 2, glyph: "🖥️" },
   { name: "files", title: "Поиск файлов", step: 3, glyph: "🔎", hasStack: true },
   { name: "history", title: "История работ", step: 4, glyph: "📋" },
+  { name: "hub", title: "Центр связи", step: 5, glyph: "📡" },
 ] as const;
 
 export default function TabsLayout() {
   const { width } = useWindowDimensions();
   // На компьютере и планшете меню слева вертикально; на телефоне — снизу.
   const wide = width >= 820;
+  const { connection } = useSession();
+  const simulated = connection.status === "ready" && connection.kind === "demo";
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {simulated ? (
+        <View testID="simulated-banner" style={{ backgroundColor: colors.warn, paddingVertical: 6, paddingHorizontal: 12 }}>
+          <Text style={{ color: "#000", fontWeight: "800", textAlign: "center" }}>SIMULATED: все показанные значения тестовые, настоящая машина не подключена</Text>
+        </View>
+      ) : null}
     <Tabs
       screenOptions={{
         headerStyle: { backgroundColor: colors.bg },
@@ -58,5 +68,6 @@ export default function TabsLayout() {
         />
       ))}
     </Tabs>
+    </View>
   );
 }
