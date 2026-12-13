@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Compat } from "../../ui/hub/Compat";
-import { Connections } from "../../ui/hub/Connections";
-import { Library } from "../../ui/hub/Library";
-import { Chips } from "../../ui/hub/parts";
-import { Vehicles } from "../../ui/hub/Vehicles";
-import { H1, Screen } from "../../ui/kit";
+import { View } from "react-native";
+import { Compat } from "./Compat";
+import { Connections } from "./Connections";
+import { Library } from "./Library";
+import { Vehicles } from "./Vehicles";
+import { Chips } from "./parts";
+import { H2 } from "../kit";
 
 const SECTIONS = [
   ["connections", "Подключения"],
@@ -13,16 +14,17 @@ const SECTIONS = [
   ["compat", "Совместимость"],
 ] as const;
 
-export default function HubScreen() {
+/** Бывшая отдельная вкладка «Центр связи»: теперь раскрывается внутри первой вкладки. */
+export function CenterPanel() {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>("connections");
   return (
-    <Screen>
-      <H1>Связь, автомобили и прошивки</H1>
+    <View style={{ gap: 12 }}>
+      <H2>Связь, автомобили и прошивки</H2>
       <Chips items={SECTIONS} value={section} onPick={setSection} testPrefix="hub" />
       {section === "connections" ? <Connections /> : null}
       {section === "vehicles" ? <Vehicles /> : null}
       {section === "library" ? <Library /> : null}
       {section === "compat" ? <Compat /> : null}
-    </Screen>
+    </View>
   );
 }

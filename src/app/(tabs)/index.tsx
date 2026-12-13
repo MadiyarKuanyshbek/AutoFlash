@@ -15,6 +15,7 @@ import { resolveModelYear } from "../../core/vin";
 import { desktopBridge } from "../../transport/desktop";
 import { ActionSheet, type SheetAction } from "../../ui/ActionSheet";
 import { HeadUnitWatch } from "../../ui/HeadUnitWatch";
+import { CenterPanel } from "../../ui/hub/CenterPanel";
 import { Badge, Body, Button, Card, Field, H1, H2, Muted, Progress, Row, Screen, colors } from "../../ui/kit";
 import { logEvent } from "../../liveLog";
 import { ConnectedFirmwares } from "../../ui/ConnectedFirmwares";
@@ -103,6 +104,7 @@ export default function ConnectScreen() {
   const view: "real" | "demo" = ready ? (connection.kind === "demo" ? "demo" : "real") : settings.showDemo ? viewMode : "real";
   const [showManual, setShowManual] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [centerOpen, setCenterOpen] = useState(false);
   const [radarScanning, setRadarScanning] = useState(false);
   const [found, setFound] = useState<Blip[]>([]);
   const [connectedId, setConnectedId] = useState<string | null>(null);
@@ -394,6 +396,12 @@ export default function ConnectScreen() {
         <Text style={{ color: colors.text, fontWeight: "800" }}>Блоки, библиотека и сохранённые копии</Text>
         <Muted>Все блоки машины, диагностика, библиотека пакетов, «Мои автомобили» и возврат прежних прошивок.</Muted>
       </Pressable>
+
+      <Pressable testID="center-toggle" onPress={() => setCenterOpen((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}>
+        <Text style={{ color: colors.muted, fontWeight: "700", flex: 1 }}>Центр связи: оборудование, автомобили, прошивки, совместимость</Text>
+        <Text style={{ color: colors.muted, fontSize: 18 }}>{centerOpen ? "▾" : "▸"}</Text>
+      </Pressable>
+      {centerOpen ? <CenterPanel /> : null}
 
       <Pressable testID="help-toggle" onPress={() => setHelpOpen((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}>
         <Text style={{ color: colors.muted, fontWeight: "700", flex: 1 }}>Справка по подключению и журнал обмена</Text>

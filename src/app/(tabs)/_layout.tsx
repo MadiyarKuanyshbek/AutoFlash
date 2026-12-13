@@ -15,7 +15,6 @@ const SCREENS = [
   { name: "interface", title: "Экран магнитолы", step: 2, glyph: "🖥️" },
   { name: "files", title: "Поиск файлов", step: 3, glyph: "🔎", hasStack: true },
   { name: "history", title: "История работ", step: 4, glyph: "📋" },
-  { name: "hub", title: "Центр связи", step: 5, glyph: "📡" },
 ] as const;
 
 export default function TabsLayout() {
