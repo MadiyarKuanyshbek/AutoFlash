@@ -53,3 +53,6 @@ desktop/adb/
 desktop/sweep-data.cjs
 desktop/registry-gen.cjs
 .env
+
+__pycache__/
+*.pyc
