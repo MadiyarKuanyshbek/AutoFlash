@@ -88,5 +88,5 @@ export function analyzeCar(props: Record<string, string>, packages: string[], op
 
 /** Безопасное имя папки для семейства/устройства. */
 export function safeName(s: string): string {
-  return String(s || "unknown").replace(/[^\w\-.]+/g, "_").slice(0, 48) || "unknown";
+  return String(s || "unknown").replace(/[^\w\-.]+/g, "_").replace(/^\.+/, "").slice(0, 48) || "unknown";
 }

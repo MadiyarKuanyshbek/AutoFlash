@@ -70,6 +70,8 @@ function readZip(file) {
     const tail = readAt(fd, size - tailLen, tailLen);
     const eocd = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
     if (eocd < 0) return { ok: false, error: "нет оглавления в конце файла (архив оборван или не ZIP)", entries: [] };
+    // Запись конца оглавления занимает 22 байта плюс комментарий: короче значит, файл скачан или записан не до конца.
+    if (eocd + 22 > tail.length || eocd + 22 + tail.readUInt16LE(eocd + 20) > tail.length) return { ok: false, error: "конец архива оборван (файл скачан не до конца)", entries: [] };
     let total = tail.readUInt16LE(eocd + 10);
     let cdSize = tail.readUInt32LE(eocd + 12);
     let cdOffset = tail.readUInt32LE(eocd + 16);

@@ -845,7 +845,7 @@ function carBackupRoot() {
   return path.join(lib.dirFor("fwBackups"), "Снятые с машины");
 }
 function safeDirName(s) {
-  return String(s || "unknown").replace(/[^\w\-.]+/g, "_").slice(0, 48) || "unknown";
+  return String(s || "unknown").replace(/[^\w\-.]+/g, "_").replace(/^\.+/, "").slice(0, 48) || "unknown";
 }
 async function carRead(serial) {
   const info = await rootTools.probe(runAdb, serial);
