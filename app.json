@@ -3,7 +3,7 @@
     "name": "AutoFlash",
     "slug": "autoflash",
     "scheme": "autoflash",
-    "version": "0.2.0",
+    "version": "0.10.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -40,7 +40,8 @@
         }
       ],
       "expo-sharing",
-      "expo-document-picker"
+      "expo-document-picker",
+      "expo-status-bar"
     ]
   }
 }
