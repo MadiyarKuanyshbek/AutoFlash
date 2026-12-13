@@ -125,7 +125,7 @@ export function Connections() {
   return (
     <>
       <Card tone={internet === false ? "warn" : undefined}>
-        <Body style={{ fontWeight: "800" }}>{internet === false ? "Offline Mode: интернета нет" : "Offline Mode готов"}</Body>
+        <Body style={{ fontWeight: "800" }}>{internet === false ? "Работа без интернета: сети нет" : "Работа без интернета готова"}</Body>
         <Muted>Каталог прошивок, профили, совместимость, симулятор и история работают без интернета. Интернет нужен только для поиска файлов.</Muted>
       </Card>
       {!bridge ? (
@@ -167,7 +167,7 @@ export function Connections() {
 
       {head ? (
         <Card tone="good">
-          <Body style={{ fontWeight: "800" }}>Vehicle Identification: магнитола</Body>
+          <Body style={{ fontWeight: "800" }}>Определение машины: магнитола</Body>
           <Row label="Модель блока" value={head.model} />
           <Row label="Устройство" value={head.props["ro.product.device"]} mono />
           <Row label="Сборка (ПО)" value={head.build} mono />

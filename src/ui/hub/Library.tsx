@@ -99,7 +99,7 @@ export function Library() {
           <Body>{message}</Body>
         </Card>
       ) : null}
-      <H2>Firmware Library</H2>
+      <H2>Библиотека прошивок</H2>
       {!list.length ? <Muted>Каталог пуст.</Muted> : null}
       {versionGroups(list).map((g) => (
         <Card key={g.key}>

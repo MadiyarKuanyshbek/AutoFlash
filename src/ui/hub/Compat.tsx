@@ -34,7 +34,7 @@ export function Compat() {
 
   return (
     <>
-      <H2>Compatibility Report</H2>
+      <H2>Отчёт о совместимости</H2>
       {!profile ? <Muted>Сначала создайте профиль в разделе «Автомобили и блоки».</Muted> : null}
       {profile && !ecu ? <Muted>{`В профиле «${profileTitle(profile)}» нет блоков: добавьте блок с номерами железа и ПО.`}</Muted> : null}
       {!list.length ? <Muted>Сначала добавьте прошивку в разделе «Прошивки».</Muted> : null}

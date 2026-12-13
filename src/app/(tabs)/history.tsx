@@ -39,7 +39,7 @@ export default function HistoryTab() {
   return (
     <Screen>
       <H1>История сделанных работ</H1>
-      <H2>Diagnostic History</H2>
+      <H2>Журнал диагностики</H2>
       <Chips items={KINDS} value={kind} onPick={setKind} testPrefix="history" />
       {!shown.length ? (
         <Card>
